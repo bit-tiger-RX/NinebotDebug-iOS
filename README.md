@@ -2,6 +2,10 @@
 
 `NinebotDebug`（Android / Java，5127 行）的 **iOS 移植版**：业务代码 1:1 对齐，界面用 SwiftUI 重做。
 
+- 原始 Android 实现（Java）：**EVWD1337** — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
+- iOS 移植（SwiftUI + CoreBluetooth）：**JiuJiuyu77** — [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
+- 本仓库：在 JiuJiuyu77 移植版基础上修复实车连接闪退、加入一键出包，并完成 MZ3 30 实车验证
+
 只包含 Android 工具本身的功能，不再合并投屏 / BFG 校准等其他项目。
 
 ## 功能（与 Android 版一一对应）
@@ -45,16 +49,52 @@ docs/PORTING.md               逐文件对照与平台差异
 
 ## 构建
 
+需要 macOS + Xcode 15 及以上（iOS 16 起支持）。
+
 ```bash
 swift test                                     # 协议层，Linux / macOS
-brew install xcodegen
+brew install xcodegen                          # 或从源码编译 XcodeGen
 xcodegen generate --spec ios/project.yml
 xcodebuild -project ios/NinebotDebug.xcodeproj -scheme NinebotDebug \
   -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO build
 ```
 
 CI：`.github/workflows/core.yml`（Linux 容器 `swift test`）、
-`ios-build.yml`（手动，macOS runner 出未签名 IPA）。
+`ios-build.yml`（推送到 main 自动构建未签名 IPA，并更新滚动 Release `latest`）。
+
+## 一键出包（无需本机 Xcode）
+
+推送到 `main` 后 GitHub Actions 自动执行 `.github/workflows/ios-build.yml`（macOS 15 + XcodeGen），产出：
+
+- Artifacts：`NinebotDebug-unsigned-ipa`（IPA + SHA-256，保留 30 天）
+- Release：滚动标签 `latest`，始终指向最新构建
+
+也可以在任意机器上用脚本一键完成「建库 → 推送 → 等 CI → 下载 IPA」：
+
+```bash
+./publish.sh <github_token>                 # 默认推到 <你的账号>/NinebotDebug-iOS
+./publish.sh <github_token> my-repo owner   # 指定仓库名与账号
+# 产物默认下载到 ./dist/NinebotDebug-unsigned.ipa（可用 OUT_DIR 覆盖）
+```
+
+Token 权限：
+
+- Classic PAT：`repo` + `workflow`（自动建库再加 `admin:repo`）
+- Fine-grained：Contents 读写、Actions 读；自动建库再加 Administration 读写
+- 脚本不会回显 Token，用完请立即到 GitHub 撤销
+
+### 安装到 iPhone
+
+未签名 IPA 需要用自己的 Apple ID 重签，任选其一：
+
+| 工具 | 说明 |
+|---|---|
+| **Sideloadly**（Win/macOS） | 拖入 IPA，填 Apple ID，自动重签并安装（需在 iPhone 信任开发者证书） |
+| **AltStore / SideStore** | 手机端自签，免费账号 7 天需续签，最多 3 个 App |
+| **ESign / 轻松签** | 手机端导入 IPA + 证书直接签 |
+| **Xcode 直接 Run** | 有线连接，选自己的 Team，最省事 |
+
+免费 Apple ID 限制：签名 7 天过期、最多 3 个自签 App、无法使用付费账号的 entitlement。
 
 ## 行为差异（仅两处，均有注释）
 
@@ -68,9 +108,9 @@ CI：`.github/workflows/core.yml`（Linux 容器 `swift test`）、
 | 项 | 结果 |
 |---|---|
 | `swift test` | **19/19 通过**（Java 向量 + 目录 + 帧 + ACK + MD5/SHA-1） |
-| iOS 编译 | macOS 15.7.5 / Xcode 16.0 · **BUILD SUCCEEDED** |
-| 固件资源 | 13 个 .bin 已进 bundle（6,947,329 B 的 IPA） |
-| IPA SHA-256 | `f57070876262832d0ba68d5904bb64b02910e57525bfcfa86382905bd28c4d84` |
+| iOS 编译 | Xcode 27.2 / iOS SDK 27.2 · **BUILD SUCCEEDED** |
+| 固件资源 | 13 个 .bin 已进 bundle（约 6.6 MB 的 IPA） |
+| IPA SHA-256 | 本地构建示例 `a978566831904c519667cf482c35fc5e9690039c4be89d25d68a1ca121dff7b8`（CI 产物 SHA 见 Release 附件） |
 
 ## 实车验证
 
@@ -88,5 +128,8 @@ CI：`.github/workflows/core.yml`（Linux 容器 `swift test`）、
 
 ## 致谢
 
-本项目的协议移植、固件资源与原始实现来自 **JiuJiuyu77**（[NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)）。
-感谢原作者的开源工作；本仓库在其基础上修复了实车连接闪退问题并完成实车验证。
+- **EVWD1337**：原始 Android（Java）实现与协议/固件资料 — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
+- **JiuJiuyu77**：在此基础上完成 iOS 移植（SwiftUI + CoreBluetooth）— [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
+- **Jun28-CncU**：一键出包（Actions 自动构建 + 滚动 Release + `publish.sh`）思路参考 — [Jun28-CncU/NinebotDebug-iOS](https://github.com/Jun28-CncU/NinebotDebug-iOS)
+
+本仓库在 JiuJiuyu77 的移植版上修复了实车连接闪退问题，补充了一键出包流程，并完成 MZ3 30 实车验证。

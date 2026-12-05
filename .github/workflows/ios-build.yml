@@ -1,39 +1,67 @@
 name: iOS build (unsigned IPA)
 
-# macOS required (CoreBluetooth / SwiftUI / UIKit). Triggered manually: this
-# workspace routes GitHub runners to Namespace Ubuntu profiles, where macOS
-# labels are not available.
+# macOS required (CoreBluetooth / SwiftUI / UIKit).
+# 推送到 main 自动构建，产物：Artifacts + 滚动 Release「latest」。
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-ios:
     name: Build unsigned IPA
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Select newest Xcode
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml
+
+      - name: Build (no code signing)
         run: |
           set -euo pipefail
-          XCODE_PATH=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE_PATH"
-          xcodebuild -version
-      - name: XcodeGen
-        run: brew install xcodegen
-      - name: Generate
-        run: xcodegen generate --spec ios/project.yml
-      - name: Build
-        run: |
           xcodebuild -project ios/NinebotDebug.xcodeproj -scheme NinebotDebug \
             -configuration Release -sdk iphoneos -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-      - name: Package
+
+      - name: Package Payload
         run: |
-          mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/NinebotDebug.app out/Payload/
-          cd out && zip -qry NinebotDebug-unsigned.ipa Payload
-          shasum -a 256 NinebotDebug-unsigned.ipa > NinebotDebug-unsigned.ipa.sha256
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/NinebotDebug.app"
+          test -d "$APP"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          (cd out && zip -qry NinebotDebug-unsigned.ipa Payload)
+          shasum -a 256 out/NinebotDebug-unsigned.ipa > out/NinebotDebug-unsigned.ipa.sha256
+          ls -lh out/NinebotDebug-unsigned.ipa
+
       - uses: actions/upload-artifact@v4
         with:
           name: NinebotDebug-unsigned-ipa
           path: out/
+          retention-days: 30
+
+      - name: Publish rolling release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: ncipollo/release-action@v1
+        with:
+          tag: latest
+          name: Latest unsigned build
+          body: |
+            自动构建的未签名 IPA（build ${{ github.run_number }}）。
+            安装需自行签名（Sideloadly / AltStore / ESign）；写入固件有风险。
+          artifacts: "out/NinebotDebug-unsigned.ipa,out/NinebotDebug-unsigned.ipa.sha256"
+          allowUpdates: true
+          replacesArtifacts: true
+          token: ${{ secrets.GITHUB_TOKEN }}

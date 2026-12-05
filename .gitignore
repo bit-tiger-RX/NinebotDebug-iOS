@@ -7,3 +7,4 @@ DerivedData/
 *.ipa.sha256
 ios/NinebotDebug.xcodeproj/
 xcuserdata/
+dist/
