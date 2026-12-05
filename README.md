@@ -72,7 +72,21 @@ CI：`.github/workflows/core.yml`（Linux 容器 `swift test`）、
 | 固件资源 | 13 个 .bin 已进 bundle（6,947,329 B 的 IPA） |
 | IPA SHA-256 | `f57070876262832d0ba68d5904bb64b02910e57525bfcfa86382905bd28c4d84` |
 
-## 真机未验证
+## 实车验证
 
-BLE 与固件写入需要真车 + 真仪表；本仓库只保证编译、协议向量与逻辑移植一致。
-固件写入有风险：选错型号可能让仪表变砖，App 内保留两次确认与免责声明。
+已在 **MZ3 30（已刷解限速）** 上完成实车验证：扫描、GATT 连接、Encryption2 预通信、车辆识别与认证均正常。
+
+### 本次修复：连接车机后闪退（2026-12）
+
+- **现象**：连接车辆、收到第一条 BLE 通知后 App 直接退出（强退）。
+- **根因**：`performRequest` 的完成回调运行在 `vehicle-ble.state` 串行队列上，而 `precomm` / `login` / `authenticate` 的回调里又对同一队列调用 `stateQueue.sync`，libdispatch 判定为同一队列重入同步并触发 `SIGTRAP`：
+  `BUG IN CLIENT OF LIBDISPATCH: dispatch_sync called on queue already owned by current thread`。
+- **修复**：回调内不再重复 `sync`，直接在 `stateQueue` 上写入状态（`VehicleBleClient.swift` 共三处）。
+- **验证**：修复后用 Xcode 27.2 / iOS SDK 27.2 重新编译并实车连接 MZ3 30，未再出现闪退。
+
+固件写入仍有风险：选错型号可能让仪表变砖，App 内保留两次确认与免责声明。
+
+## 致谢
+
+本项目的协议移植、固件资源与原始实现来自 **JiuJiuyu77**（[NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)）。
+感谢原作者的开源工作；本仓库在其基础上修复了实车连接闪退问题并完成实车验证。
