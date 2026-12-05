@@ -96,12 +96,15 @@ Token 权限：
 
 免费 Apple ID 限制：签名 7 天过期、最多 3 个自签 App、无法使用付费账号的 entitlement。
 
-## 行为差异（仅两处，均有注释）
+## 行为差异
 
 1. **保存的密钥会真正使用**：Android 的 `login(key16:)` 存在但界面从未调用，每次都要按 P 键；
    iOS 在预通信后如果车端有密码且钥匙串里有密钥，会先自动 `login`，失败再提示配对。
 2. **「退出」不强制杀进程**：免责声明页的「退出」在 iOS 上改为停留在启动页（系统不允许
    Android 那种 `finishAndRemoveTask()`），其余流程一致。
+3. **补充扫描系统已连接设备**：车机与九号出行 App 保持连接后会停止广播，iOS 额外用
+   `retrieveConnectedPeripherals(withServices:)` 把它找回来（列表标注「系统已连接」）。
+4. **已知 SN 长度放宽为 14–15 位**：iOS 广播名偶尔比 Android 少一位，避免「过滤扫描」漏掉真车。
 
 ## 验证
 
@@ -110,7 +113,7 @@ Token 权限：
 | `swift test` | **19/19 通过**（Java 向量 + 目录 + 帧 + ACK + MD5/SHA-1） |
 | iOS 编译 | Xcode 27.2 / iOS SDK 27.2 · **BUILD SUCCEEDED** |
 | 固件资源 | 13 个 .bin 已进 bundle（约 6.6 MB 的 IPA） |
-| IPA SHA-256 | 本地构建示例 `a978566831904c519667cf482c35fc5e9690039c4be89d25d68a1ca121dff7b8`（CI 产物 SHA 见 Release 附件） |
+| IPA SHA-256 | 本地构建示例 `ade9342dd74c981268e870f4b2cbaa40d04f77a43f4f67535204458adbb7cc83`（CI 产物 SHA 见 Release 附件） |
 
 ## 实车验证
 

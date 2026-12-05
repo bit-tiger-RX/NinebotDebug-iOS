@@ -196,7 +196,7 @@ struct VehicleHandshakeView: View {
                             Text(hit.modelLabel ?? hit.name)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.primary)
-                            Text("\(hit.name) · \(hit.rssi) dBm")
+                            Text("\(hit.name) · \(hit.rssi) dBm\(hit.isConnected ? " · 系统已连接" : "")")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -208,7 +208,7 @@ struct VehicleHandshakeView: View {
                     .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.isBusy)
+                .disabled(!model.canSelectHit)
                 Divider()
             }
         }

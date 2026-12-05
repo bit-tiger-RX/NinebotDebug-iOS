@@ -66,7 +66,9 @@ public enum VehicleModelCatalog {
 
     public static func isKnownSerial(_ advertisedSerial: String?) -> Bool {
         let serial = normalize(advertisedSerial)
-        guard serial.range(of: "^[A-Z0-9]{15}$", options: .regularExpression) != nil else {
+        // Android 侧按 15 位过滤；iOS 的广播名偶尔会少一位（或被系统截断），
+        // 放宽到 14–15 位，避免真车被「过滤扫描」漏掉。
+        guard serial.range(of: "^[A-Z0-9]{14,15}$", options: .regularExpression) != nil else {
             return false
         }
         let code = String(serial.prefix(4))

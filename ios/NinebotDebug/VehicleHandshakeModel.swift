@@ -82,7 +82,10 @@ final class VehicleHandshakeModel: ObservableObject {
 
     init() {
         scanner.onHits = { [weak self] hits in
-            Task { @MainActor in self?.hits = hits }
+            Task { @MainActor in
+                self?.hits = hits
+                self?.autoMatchFirmware(hits)
+            }
         }
         scanner.onState = { [weak self] state in
             Task { @MainActor in
@@ -93,6 +96,8 @@ final class VehicleHandshakeModel: ObservableObject {
         scanner.onFinished = { [weak self] unfiltered in
             Task { @MainActor in
                 guard let self else { return }
+                // 扫描中点选设备会先 stop()，此时已在连接流程里，不要覆盖状态。
+                if self.phase == .connecting { return }
                 if self.phase == .scanning {
                     self.phase = self.hits.isEmpty ? .idle : .ready
                 }
@@ -112,6 +117,10 @@ final class VehicleHandshakeModel: ObservableObject {
     // MARK: - Derived
 
     var isBusy: Bool { phase == .scanning || phase == .connecting || isPairing || ota?.running == true }
+    /// 扫描过程中列表也可以点：点击即结束扫描并直接连接。
+    var canSelectHit: Bool {
+        (phase == .scanning || phase == .ready) && !isPairing && ota?.running != true
+    }
     var canFlash: Bool { isAuthenticated && ota?.running != true }
 
     var deviceLabel: String {
@@ -149,9 +158,12 @@ final class VehicleHandshakeModel: ObservableObject {
     }
 
     func connect(_ hit: VehicleScanner.Hit) {
-        guard !isBusy else { return }
+        guard canSelectHit else { return }
+        if phase == .scanning { scanner.stop() }
         phase = .connecting
         applyFirmwareForVehicle(hit.name)
+        log("选择设备 name=\(hit.name) len=\(hit.name.count) model=\(VehicleModelCatalog.displayName(hit.name) ?? "未匹配")"
+            + (hit.isConnected ? " [系统已连接]" : ""))
         status("正在连接 \(VehicleModelCatalog.displayName(hit.name) ?? hit.name)…")
         client.connect(identifier: hit.id, advertisedName: hit.name)
     }
@@ -197,6 +209,16 @@ final class VehicleHandshakeModel: ObservableObject {
             selectedFirmware = profile
             log("自动切换固件方案：\(profile)")
         }
+    }
+
+    /// 扫描结果里只有一种已知车型时，提前把固件方案切过去，
+    /// 不再等到点击连接才切换（扫描列表与固件卡片保持一致）。
+    private func autoMatchFirmware(_ hits: [VehicleScanner.Hit]) {
+        guard !isAuthenticated else { return }
+        let profiles = Set(hits.compactMap { FirmwareLibrary.profile(forSerial: $0.name) })
+        guard profiles.count == 1, let profile = profiles.first, profile != selectedFirmware else { return }
+        selectedFirmware = profile
+        log("扫描匹配：\(VehicleModelCatalog.displayName(hits.first?.name) ?? "未知车型") → 固件方案 \(profile)")
     }
 
     private func attemptStoredLogin() {
@@ -447,6 +469,9 @@ extension VehicleHandshakeModel: VehicleBleClient.Listener {
         Task { @MainActor in
             self.identity = identity
             self.applyFirmwareForVehicle(identity.serial)
+            self.log("车辆身份 serial=\(self.maskedSerial(identity.serial)) len=\(identity.serial.count) "
+                + "model=\(VehicleModelCatalog.displayName(identity.serial) ?? "未匹配") "
+                + "profile=\(FirmwareLibrary.profile(forSerial: identity.serial) ?? "无")")
             self.phase = .ready
             self.status("已识别 \(self.maskedSerial(identity.serial))；\(identity.savedKey ? "车端存有密码" : "车端无保存密码")")
             self.attemptStoredLogin()

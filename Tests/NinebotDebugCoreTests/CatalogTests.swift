@@ -10,6 +10,10 @@ final class CatalogTests: XCTestCase {
 
     func testCandidateFilter() {
         XCTAssertTrue(VehicleModelCatalog.isVehicleCandidate("0WDAB2422J3513"))
+        XCTAssertTrue(VehicleModelCatalog.isVehicleCandidate("4LDA00000000000"))
+        // iOS 广播名偶尔只有 14 位，也要能识别出 Mz3 30。
+        XCTAssertEqual(VehicleModelCatalog.scanLabel("4LDA0000000000"), "Mz3 30 (4LDA)")
+        XCTAssertEqual(VehicleModelCatalog.displayName("4LDA00000000000"), "Mz3 30")
         XCTAssertFalse(VehicleModelCatalog.isVehicleCandidate("NBNavi-1"))
         XCTAssertFalse(VehicleModelCatalog.isVehicleCandidate(""))
     }
