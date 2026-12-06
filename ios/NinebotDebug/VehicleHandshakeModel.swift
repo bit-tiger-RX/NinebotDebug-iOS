@@ -49,6 +49,7 @@ final class VehicleHandshakeModel: ObservableObject {
     enum FirmwareKind {
         case stock
         case speed
+        case f2zRescue
         case voltageUnlock
         case voltageStock
         case tftStock
@@ -79,6 +80,11 @@ final class VehicleHandshakeModel: ObservableObject {
     private lazy var client = VehicleBleClient(listener: self)
     private var otaTitle = ""
     private var otaIsTFT = false
+    // OTA 剩余时间估算（对应上游 updateOtaRemainingTime）
+    private var otaStartedAt: Date?
+    private var otaLastAt: Date?
+    private var otaLastPacket = 0
+    private var otaSmoothedMsPerPacket: Double = 0
 
     init() {
         scanner.onHits = { [weak self] hits in
@@ -132,6 +138,8 @@ final class VehicleHandshakeModel: ObservableObject {
     var firmwareProfileLabel: String { FirmwareLibrary.operationProfileLabel(selectedFirmware) }
     var hasTFT: Bool { FirmwareLibrary.hasTftFirmware(selectedFirmware) }
     var hasVoltageVariants: Bool { FirmwareLibrary.isMzMixProfile(selectedFirmware) }
+    var showsF2zRescue: Bool { FirmwareLibrary.isF2z110Profile(selectedFirmware) }
+    var tftTitle: String { FirmwareLibrary.isF2z110Profile(selectedFirmware) ? "TFT · 原厂 v342" : "TFT · 原厂 v341" }
     var isThirdPartySpeed: Bool { FirmwareLibrary.isThirdPartySpeedProfile(selectedFirmware) }
     var speedThirdPartyNote: String? {
         isThirdPartySpeed ? "第三方用户上传固件" : nil
@@ -290,6 +298,7 @@ final class VehicleHandshakeModel: ObservableObject {
             )
             log("[\(job.tft ? "TFT" : "DIS")] start \(job.title) size=\(job.bytes.count)")
             status("\(job.tft ? "TFT" : "DIS") OTA：准备中…")
+            resetOTATimeEstimate()
 
             let bytes = [UInt8](job.bytes)
             if job.tft {
@@ -326,6 +335,54 @@ final class VehicleHandshakeModel: ObservableObject {
         ota = nil
     }
 
+    private func resetOTATimeEstimate() {
+        otaStartedAt = Date()
+        otaLastAt = nil
+        otaLastPacket = 0
+        otaSmoothedMsPerPacket = 0
+    }
+
+    /// 对应上游 `updateOtaRemainingTime`：按实际分包速率平滑估算剩余时间。
+    private func otaRemainingText(packetIndex: Int, packetCount: Int) -> String {
+        let now = Date()
+        guard packetCount > 0, packetIndex < packetCount else {
+            otaLastAt = now
+            otaLastPacket = packetIndex
+            return "00:00"
+        }
+
+        if let lastAt = otaLastAt, packetIndex > otaLastPacket {
+            let completed = packetIndex - otaLastPacket
+            let elapsedMs = now.timeIntervalSince(lastAt) * 1000
+            if elapsedMs > 0, completed > 0 {
+                let sample = elapsedMs / Double(completed)
+                otaSmoothedMsPerPacket = otaSmoothedMsPerPacket <= 0
+                    ? sample
+                    : otaSmoothedMsPerPacket * 0.82 + sample * 0.18
+            }
+        }
+
+        otaLastAt = now
+        otaLastPacket = packetIndex
+
+        var msPerPacket = otaSmoothedMsPerPacket
+        if msPerPacket <= 0, packetIndex >= 3, let started = otaStartedAt {
+            let totalMs = now.timeIntervalSince(started) * 1000
+            if totalMs > 0 { msPerPacket = totalMs / Double(packetIndex) }
+        }
+        guard msPerPacket > 0 else { return "计算中" }
+
+        let remaining = max(0, msPerPacket * Double(packetCount - packetIndex))
+        let totalSeconds = max(1, Int((remaining + 999) / 1000))
+        let hours = totalSeconds / 3600
+        let minutes = totalSeconds % 3600 / 60
+        let seconds = totalSeconds % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%02d:%02d", minutes, seconds)
+    }
+
     private struct FirmwareJob {
         let title: String
         let tft: Bool
@@ -344,6 +401,11 @@ final class VehicleHandshakeModel: ObservableObject {
                                 sha: FirmwareLibrary.speedSha256(for: selectedFirmware),
                                 size: FirmwareLibrary.disEncryptedSize(for: selectedFirmware),
                                 title: "\(selectedFirmware) 速度解锁固件")
+        case .f2zRescue:
+            return try assetJob(FirmwareLibrary.rescueAsset(for: selectedFirmware),
+                                sha: FirmwareLibrary.rescueSha256(for: selectedFirmware),
+                                size: FirmwareLibrary.disEncryptedSize(for: selectedFirmware),
+                                title: "F2Z救砖固件")
         case .voltageUnlock:
             guard let name = FirmwareLibrary.voltageAsset(for: selectedFirmware, stock: false),
                   let sha = FirmwareLibrary.voltageSha256(for: selectedFirmware, stock: false) else {
@@ -358,8 +420,10 @@ final class VehicleHandshakeModel: ObservableObject {
             return try assetJob(name, sha: sha, size: FirmwareLibrary.disEncryptedSize, title: "\(selectedFirmware) 原厂 + 时间电压")
         case .tftStock:
             guard hasTFT else { throw FlashError.unsupported("当前方案没有内置 TFT 固件") }
-            return try assetJob(FirmwareLibrary.tftStockAsset, sha: FirmwareLibrary.tftStockSha256,
-                                size: FirmwareLibrary.tftEncryptedSize, title: "TFT 原厂 v341", tft: true)
+            return try assetJob(FirmwareLibrary.tftAsset(for: selectedFirmware),
+                                sha: FirmwareLibrary.tftSha256(for: selectedFirmware),
+                                size: FirmwareLibrary.tftEncryptedSize(for: selectedFirmware),
+                                title: "\(selectedFirmware) TFT 原厂固件", tft: true)
         case .customDIS:
             guard let firmware = customDIS else { throw FlashError.unsupported("尚未选择自定义 DIS 固件") }
             return FirmwareJob(title: firmware.name, tft: false, bytes: firmware.bytes)
@@ -508,7 +572,8 @@ extension VehicleHandshakeModel: VehicleBleClient.DisOtaListener, VehicleBleClie
             self.ota?.percent = percent
             self.ota?.packetIndex = packetIndex
             self.ota?.packetCount = packetCount
-            self.ota?.stage = "\(percent)%  (\(packetIndex)/\(packetCount))"
+            let eta = self.otaRemainingText(packetIndex: packetIndex, packetCount: packetCount)
+            self.ota?.stage = "\(packetIndex)/\(packetCount) 块 · 预计剩余 \(eta)"
         }
     }
 }

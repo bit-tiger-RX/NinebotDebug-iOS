@@ -263,6 +263,11 @@ struct VehicleHandshakeView: View {
             operation(.speed, icon: "speedometer", title: "DIS · 速度解锁",
                       detail: "只解除速度显示上限 · \(model.selectedFirmware)",
                       destructive: true, badge: model.speedThirdPartyNote)
+            if model.showsF2zRescue {
+                Divider()
+                operation(.f2zRescue, icon: "lifepreserver", title: "DIS · F2Z 救砖固件",
+                          detail: "仅用于 F2z 110 被 MZ2024 引导层拒绝的情况", destructive: true)
+            }
             if model.hasVoltageVariants {
                 Divider()
                 operation(.voltageUnlock, icon: "textformat.123", title: "DIS · 显示解锁 + 时间电压",
@@ -273,8 +278,8 @@ struct VehicleHandshakeView: View {
             }
             if model.hasTFT {
                 Divider()
-                operation(.tftStock, icon: "display", title: "TFT · 原厂 v341",
-                          detail: "恢复内置 TFT 固件")
+                operation(.tftStock, icon: "display", title: model.tftTitle,
+                          detail: "\(model.selectedFirmware) · 恢复内置 TFT 固件")
             } else {
                 Text("当前方案没有内置 TFT 固件；TFT 写入已禁用")
                     .font(.caption)
@@ -431,6 +436,12 @@ private struct FlashPrompt: Identifiable {
             var text = "目标：\(target)\n\n写入期间保持车辆上电，不要锁车或断开蓝牙。"
             if kind == .speed {
                 text += "\n\n此固件只解除仪表速度显示上限，不包含时间电压、灯条或其他显示修改。"
+            }
+            if kind == .f2zRescue {
+                text = "目标：DIS 板 0x01\n\n"
+                    + "仅用于 F2Z 被 MZ2024 DIS 引导层拒绝 raw F2ZVCU 的情况。\n"
+                    + "救砖包外层为 RAW MZMIXVC1，内部 F2Z v865 载荷保持不变。\n\n"
+                    + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
             }
             return text
         case .second:

@@ -29,6 +29,17 @@ struct DisclaimerView: View {
                     Text("因选错型号或写入不匹配固件造成的后果，由使用者自行承担。")
                     Text("App 只在蓝牙范围内与车辆通信，不上传任何数据。")
                         .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("关于倒卖与付费")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Theme.warning)
+                        Text("倒卖者的一切盈利行为与开发者无关；如果你是付费获取本工具或固件，说明你被中间商赚了差价。")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.primary)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .font(.system(size: 15))
                 .lineSpacing(4)

@@ -23,6 +23,7 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "4LDA00000000000"), FirmwareLibrary.mz3_30)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "2PDE00000000000"), FirmwareLibrary.mzMix25)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "1RDF00000000000"), FirmwareLibrary.mmax2_110P)
+        XCTAssertEqual(FirmwareLibrary.profile(forSerial: "0KDK00000000000"), FirmwareLibrary.f2z110)
         XCTAssertNil(FirmwareLibrary.profile(forSerial: "ZZZZ00000000000"))
     }
 }
@@ -40,6 +41,8 @@ final class FirmwareLibraryTests: XCTestCase {
     func testTFTOnlyForMzMix() {
         XCTAssertTrue(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mzMixV1))
         XCTAssertTrue(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mzMixV2))
+        XCTAssertTrue(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.f2z110))
+        XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.f2z110Max))
         XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mz3_30))
     }
 
@@ -59,6 +62,7 @@ final class FirmwareLibraryTests: XCTestCase {
         XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mmax2_110P))
         XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMix25))
         XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMixV1))
+        XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.f2z110))
     }
 
     func testLabels() {
@@ -69,6 +73,10 @@ final class FirmwareLibraryTests: XCTestCase {
         XCTAssertEqual(
             FirmwareLibrary.recommendedFirmwareLabel(sha256: FirmwareLibrary.tftStockSha256, tft: true),
             "TFT 原厂 v341"
+        )
+        XCTAssertEqual(
+            FirmwareLibrary.recommendedFirmwareLabel(sha256: FirmwareLibrary.f2z110TftSha256, tft: true),
+            "F2z 110 TFT v342"
         )
         XCTAssertNil(FirmwareLibrary.recommendedFirmwareLabel(sha256: "deadbeef", tft: false))
     }

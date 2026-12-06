@@ -11,8 +11,10 @@ public enum FirmwareLibrary {
     public static let mz3_30 = "MZ3 30"
     public static let mmax2_110P = "Mmax2 110P"
     public static let mzMix25 = "MZ MIX 25"
+    public static let f2z110 = "F2z 110"
+    public static let f2z110Max = "F2z 110 Max"
 
-    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25]
+    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25, f2z110, f2z110Max]
 
     // MARK: - Assets and hashes
 
@@ -52,6 +54,26 @@ public enum FirmwareLibrary {
     public static let tftStockSha256 = "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa"
     public static let tftEncryptedSize = 1_791_280
 
+    // F2z 110（v865）：TFT v342、原厂、救砖、解速。
+    // 资源文件名沿用上游的 110MAX 前缀，但只归属 F2z 110 方案。
+    public static let f2z110TftAsset = "F2Z_110MAX_TFT_v342.bin"
+    public static let f2z110TftSha256 = "65973f1858607d63f0a0f2e98580fcb1f835e1afc5280c5bcfcae788775acfc1"
+    public static let f2z110TftEncryptedSize = 1_791_552
+    public static let f2z110StockAsset = "F2Z_DIS_v865_stock.bin"
+    public static let f2z110StockSha256 = "67550fb0783ce6d202b0437d656d4a0c5049b34d567785166303061c66bea9d4"
+    public static let f2z110RescueAsset = "F2Z_DIS_v865_rescue.bin"
+    public static let f2z110RescueSha256 = "3737f0a709b95820035c4f44ec458784eaab8545e5068dded0aa653a5baf72c9"
+    public static let f2z110SpeedAsset = "F2Z_DIS_v865_25.bin"
+    public static let f2z110SpeedSha256 = "8ada27246f41818f41cc9333c0eff4798119b578fa7abb0e6c61165f21861672"
+    public static let f2z110EncryptedSize = 412_840
+
+    // F2z 110 Max（v2401）：无 TFT、无救砖资产。
+    public static let f2z110MaxStockAsset = "F2Z_110MAX_DIS_2401_stock.bin"
+    public static let f2z110MaxStockSha256 = "d75f06bab03a5d5c774066b00f5dfb3878c66dee5dfe8e1d795459dbad4740f2"
+    public static let f2z110MaxSpeedAsset = "F2Z_110MAX_DIS_2401_speed.bin"
+    public static let f2z110MaxSpeedSha256 = "30f8b20f906e0fbe3b8988970099cb7aa4873ebe4c53358f57671ee8e0fb37e0"
+    public static let f2z110MaxEncryptedSize = 423_320
+
     // MARK: - Profile predicates (Android: isMzMixProfile ...)
 
     public static func isMzMixProfile(_ firmware: String) -> Bool {
@@ -64,16 +86,28 @@ public enum FirmwareLibrary {
 
     public static func isMzMix25Profile(_ firmware: String) -> Bool { firmware == mzMix25 }
 
+    public static func isF2z110Profile(_ firmware: String) -> Bool { firmware == f2z110 }
+
+    public static func isF2z110MaxProfile(_ firmware: String) -> Bool { firmware == f2z110Max }
+
+    public static func isF2zProfile(_ firmware: String) -> Bool {
+        isF2z110Profile(firmware) || isF2z110MaxProfile(firmware)
+    }
+
     public static func isThirdPartySpeedProfile(_ firmware: String) -> Bool {
         isMmax2Profile(firmware) || isMzMix25Profile(firmware)
     }
 
-    public static func hasTftFirmware(_ firmware: String) -> Bool { isMzMixProfile(firmware) }
+    public static func hasTftFirmware(_ firmware: String) -> Bool {
+        isMzMixProfile(firmware) || isF2z110Profile(firmware)
+    }
 
     public static func operationProfileLabel(_ firmware: String) -> String {
         if isMmax2Profile(firmware) { return "Mmax2 110P v6.4.1" }
         if isMzMix25Profile(firmware) { return "MZ MIX 25 v3.1.5" }
         if isMz3Profile(firmware) { return "MZ3 30" }
+        if isF2z110MaxProfile(firmware) { return "F2z 110 Max v2401" }
+        if isF2z110Profile(firmware) { return "F2z 110 v865" }
         return "MZMIX2024"
     }
 
@@ -83,6 +117,8 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3OriginalAsset }
         if isMmax2Profile(firmware) { return mmax2StockAsset }
         if isMzMix25Profile(firmware) { return mzMix25StockAsset }
+        if isF2z110MaxProfile(firmware) { return f2z110MaxStockAsset }
+        if isF2z110Profile(firmware) { return f2z110StockAsset }
         if isMzMixProfile(firmware) { return disStockAsset }
         return nil
     }
@@ -91,6 +127,8 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3OriginalSha256 }
         if isMmax2Profile(firmware) { return mmax2StockSha256 }
         if isMzMix25Profile(firmware) { return mzMix25StockSha256 }
+        if isF2z110MaxProfile(firmware) { return f2z110MaxStockSha256 }
+        if isF2z110Profile(firmware) { return f2z110StockSha256 }
         if isMzMixProfile(firmware) { return disStockSha256 }
         return nil
     }
@@ -99,6 +137,8 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3SpeedAsset }
         if isMmax2Profile(firmware) { return mmax2SpeedAsset }
         if isMzMix25Profile(firmware) { return mzMix25SpeedAsset }
+        if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedAsset }
+        if isF2z110Profile(firmware) { return f2z110SpeedAsset }
         if isMzMixProfile(firmware) { return disSpeedAsset }
         return nil
     }
@@ -107,6 +147,8 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3SpeedSha256 }
         if isMmax2Profile(firmware) { return mmax2SpeedSha256 }
         if isMzMix25Profile(firmware) { return mzMix25SpeedSha256 }
+        if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedSha256 }
+        if isF2z110Profile(firmware) { return f2z110SpeedSha256 }
         if isMzMixProfile(firmware) { return disSpeedSha256 }
         return nil
     }
@@ -115,7 +157,38 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3EncryptedSize }
         if isMmax2Profile(firmware) { return mmax2EncryptedSize }
         if isMzMix25Profile(firmware) { return mzMix25EncryptedSize }
+        if isF2z110MaxProfile(firmware) { return f2z110MaxEncryptedSize }
+        if isF2z110Profile(firmware) { return f2z110EncryptedSize }
         if isMzMixProfile(firmware) { return disEncryptedSize }
+        return nil
+    }
+
+    /// F2Z 救砖包只属于 F2z 110（外层 RAW MZMIXVC1，内部仍是 v865 载荷）。
+    public static func rescueAsset(for firmware: String) -> String? {
+        isF2z110Profile(firmware) ? f2z110RescueAsset : nil
+    }
+
+    public static func rescueSha256(for firmware: String) -> String? {
+        isF2z110Profile(firmware) ? f2z110RescueSha256 : nil
+    }
+
+    // MARK: - TFT assets
+
+    public static func tftAsset(for firmware: String) -> String? {
+        if isF2z110Profile(firmware) { return f2z110TftAsset }
+        if isMzMixProfile(firmware) { return tftStockAsset }
+        return nil
+    }
+
+    public static func tftSha256(for firmware: String) -> String? {
+        if isF2z110Profile(firmware) { return f2z110TftSha256 }
+        if isMzMixProfile(firmware) { return tftStockSha256 }
+        return nil
+    }
+
+    public static func tftEncryptedSize(for firmware: String) -> Int? {
+        if isF2z110Profile(firmware) { return f2z110TftEncryptedSize }
+        if isMzMixProfile(firmware) { return tftEncryptedSize }
         return nil
     }
 
@@ -147,6 +220,7 @@ public enum FirmwareLibrary {
         case "4LDA", "4LDB": return mz3_30
         case "2PDE": return mzMix25
         case "1RDA", "1RDF": return mmax2_110P
+        case "0KDK": return f2z110
         default: return nil
         }
     }
@@ -156,7 +230,11 @@ public enum FirmwareLibrary {
     public static func recommendedFirmwareLabel(sha256: String, tft: Bool) -> String? {
         let value = sha256.lowercased()
         if tft {
-            return value == tftStockSha256 ? "TFT 原厂 v341" : nil
+            switch value {
+            case tftStockSha256: return "TFT 原厂 v341"
+            case f2z110TftSha256: return "F2z 110 TFT v342"
+            default: return nil
+            }
         }
         switch value {
         case disStockSha256: return "DIS 原厂 v601"
@@ -169,6 +247,8 @@ public enum FirmwareLibrary {
         case mmax2SpeedSha256: return "Mmax2 110P v6.4.1 第三方解速"
         case mzMix25StockSha256: return "MZ MIX 25 v3.1.5 原厂"
         case mzMix25SpeedSha256: return "MZ MIX 25 v3.1.5 第三方解速"
+        case f2z110MaxStockSha256: return "F2z 110 Max DIS 2401 原厂"
+        case f2z110MaxSpeedSha256: return "F2z 110 Max DIS 2401 解速"
         default: return nil
         }
     }

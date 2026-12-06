@@ -5,6 +5,7 @@
 - 原始 Android 实现（Java）：**EVWD1337** — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
 - iOS 移植（SwiftUI + CoreBluetooth）：**JiuJiuyu77** — [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
 - 本仓库：在 JiuJiuyu77 移植版基础上修复实车连接闪退、加入一键出包，并完成 MZ3 30 实车验证
+- 同步上游：EVWD1337 **v2.7.9**（F2z 110 / F2z 110 Max 固件、F2Z 救砖、OTA 剩余时间、免责声明提醒）
 
 只包含 Android 工具本身的功能，不再合并投屏 / BFG 校准等其他项目。
 
@@ -18,8 +19,10 @@
 | 临时配对（车辆按键确认） | `pair()`：3 次前导 + 32 字节 secret + 60 秒超时 | 同名方法、同样时序 |
 | 配对密钥保存 | Android Keystore + SharedPreferences | iOS 钥匙串（按车架号） |
 | 固件型号下拉 | `MaterialAutoCompleteTextView` + `PopupWindow` | 系统选择对话框 |
-| DIS 原厂 / 速度解锁 / 时间电压 V1/V2 | `confirmDis*Ota()` | 同一个固件库、同样两次确认 |
-| TFT 原厂固件 | `confirmTftOta()` | 同 |
+| DIS 原厂 / 速度解锁 / 时间电压 V1/V2 | `confirmDis*Ota()` | 7 种方案（含 F2z 110 / F2z 110 Max）、同样两次确认 |
+| F2Z 救砖固件（仅 F2z 110） | `confirmF2zRescueOta()` | 同名入口，独立资产与提示 |
+| TFT 原厂固件 | `confirmTftOta()` | MzMIX 系列 v341、F2z 110 v342 |
+| OTA 剩余时间估算 | `updateOtaRemainingTime()`（平滑分包速率） | 同名逻辑，写在进度详情里 |
 | 自定义 DIS/TFT 固件导入 | `ACTION_OPEN_DOCUMENT` + SHA-256 | 文档选择器 + SHA-256 |
 | DIS/TFT IAP 写入 | `runDisOta` / `runTftOta`（128 字节分包、CRC、status=5 重传、TFT 断点） | `VehicleBleClient` 中同名方法 |
 | 灯条 RGB | `ColorWheelView` + 亮度条 | 系统取色器 + 预设色 |
@@ -42,7 +45,7 @@ ios/NinebotDebug/             应用层（CoreBluetooth + SwiftUI）
   PairingKeyStore.swift       配对密钥（钥匙串）
   VehicleHandshakeModel.swift 界面状态机
   UI/                         新界面（SwiftUI）
-  Resources/                  13 个内置 DIS/TFT 固件
+  Resources/                  19 个内置 DIS/TFT 固件（含 F2z 110 / 110 Max、F2Z 救砖）
 Tests/NinebotDebugCoreTests/  Java 生成的逐字节向量 + 目录/帧测试
 docs/PORTING.md               逐文件对照与平台差异
 ```
@@ -112,8 +115,8 @@ Token 权限：
 |---|---|
 | `swift test` | **19/19 通过**（Java 向量 + 目录 + 帧 + ACK + MD5/SHA-1） |
 | iOS 编译 | Xcode 27.2 / iOS SDK 27.2 · **BUILD SUCCEEDED** |
-| 固件资源 | 13 个 .bin 已进 bundle（约 6.6 MB 的 IPA） |
-| IPA SHA-256 | 本地构建示例 `ade9342dd74c981268e870f4b2cbaa40d04f77a43f4f67535204458adbb7cc83`（CI 产物 SHA 见 Release 附件） |
+| 固件资源 | 19 个 .bin 已进 bundle（约 10 MB 的 IPA） |
+| IPA SHA-256 | 本地构建示例 `da4a5805aabe2c16c14919b198cd1fcd431540821204e5084f16ba93ae7cad09`（CI 产物 SHA 见 Release 附件） |
 
 ## 实车验证
 
