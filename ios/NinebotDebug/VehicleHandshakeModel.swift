@@ -31,6 +31,8 @@ final class VehicleHandshakeModel: ObservableObject {
         var packetIndex: Int
         var packetCount: Int
         var running: Bool
+        /// 进度卡运行中标题；读回探测不是写入，显示「探测中」。
+        var runningTitle: String = "写入中"
         var outcome: String?
     }
 
@@ -335,6 +337,51 @@ final class VehicleHandshakeModel: ObservableObject {
         ota = nil
     }
 
+    // MARK: - Experimental firmware readback probe
+
+    /// 实验性 DIS 固件读回探测（spike）：只发读形态帧，验证 BLE 能否读回
+    /// 仪表固件；全部原始响应写入报告，供实车验证后分析。
+    func probeFirmwareReadback() {
+        guard canFlash else {
+            alertMessage = isAuthenticated
+                ? "已有操作正在执行"
+                : "车辆尚未完成 Encryption2 认证，请先连接并配对"
+            return
+        }
+        otaTitle = "DIS 固件读回探测（实验）"
+        otaIsTFT = false
+        ota = OTAState(
+            title: otaTitle,
+            stage: "正在准备探测…",
+            percent: 0,
+            packetIndex: 0,
+            packetCount: 0,
+            running: true,
+            runningTitle: "探测中",
+            outcome: nil
+        )
+        log("[PROBE] start DIS firmware readback probe（实验，只发读形态帧）")
+        status("DIS 固件读回探测：准备中…")
+        client.probeDisFirmwareReadback(listener: self) { result in
+            Task { @MainActor [weak self] in self?.finishProbe(result) }
+        }
+    }
+
+    private func finishProbe(_ result: Result<Void, Error>) {
+        ota?.running = false
+        switch result {
+        case .success:
+            ota?.percent = 100
+            ota?.outcome = "探测结束 · 原始响应见报告"
+            status("读回探测结束：请查看或分享报告")
+            log("[PROBE] completed")
+        case .failure(let error):
+            ota?.outcome = "探测失败 · \(error.localizedDescription)"
+            status("读回探测失败：\(error.localizedDescription)")
+            log("[PROBE] failed: \(error.localizedDescription)")
+        }
+    }
+
     private func resetOTATimeEstimate() {
         otaStartedAt = Date()
         otaLastAt = nil
@@ -574,6 +621,26 @@ extension VehicleHandshakeModel: VehicleBleClient.DisOtaListener, VehicleBleClie
             self.ota?.packetCount = packetCount
             let eta = self.otaRemainingText(packetIndex: packetIndex, packetCount: packetCount)
             self.ota?.stage = "\(packetIndex)/\(packetCount) 块 · 预计剩余 \(eta)"
+        }
+    }
+}
+
+// MARK: - Readback probe listener (experimental)
+
+extension VehicleHandshakeModel: VehicleBleClient.ReadbackProbeListener {
+    nonisolated func onProbeStage(_ message: String) {
+        Task { @MainActor in
+            self.ota?.stage = message
+            self.status(message)
+            self.log("[PROBE] \(message)")
+        }
+    }
+
+    nonisolated func onProbeProgress(stepIndex: Int, stepCount: Int) {
+        Task { @MainActor in
+            self.ota?.percent = stepCount > 0 ? stepIndex * 100 / stepCount : 0
+            self.ota?.packetIndex = stepIndex
+            self.ota?.packetCount = stepCount
         }
     }
 }

@@ -12,6 +12,7 @@ struct VehicleHandshakeView: View {
     @State private var showLog = false
     @State private var prompt: FlashPrompt?
     @State private var showProfilePicker = false
+    @State private var showProbeConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,7 @@ struct VehicleHandshakeView: View {
                     if let ota = model.ota { progressCard(ota) }
                     firmwareCard
                     writeCard
+                    probeCard
                     customCard
                     lightCard
                     logCard
@@ -76,6 +78,12 @@ struct VehicleHandshakeView: View {
                     },
                     secondaryButton: .cancel(Text("取消"))
                 )
+            }
+            .alert("确认读回探测", isPresented: $showProbeConfirm) {
+                Button("开始探测", role: .destructive) { model.probeFirmwareReadback() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将向 DIS 板发送 5 条读形态请求（寄存器读 0x01 ×2、实验性 IAP 读 0x0B ×3），每步最多等待 2 秒。\n\n不发送任何写入/擦除命令；0x0B 属未知命令，理论风险非零。探测期间保持车辆上电，全部原始响应会写入报告。")
             }
             .alert("提示", isPresented: Binding(
                 get: { model.alertMessage != nil },
@@ -310,6 +318,29 @@ struct VehicleHandshakeView: View {
         .disabled(model.ota?.running == true)
     }
 
+    // MARK: - Experimental readback probe
+
+    private var probeCard: some View {
+        Card(title: "固件提取（实验）", subtitle: "读回探测：只发读形态帧，不写入固件") {
+            Button {
+                guard model.ota?.running != true else { return }
+                guard model.isAuthenticated else {
+                    model.alertMessage = "车辆尚未完成 Encryption2 认证，请先在上方连接并配对"
+                    return
+                }
+                showProbeConfirm = true
+            } label: {
+                OperationRow(icon: "arrow.down.doc", title: "DIS · 固件读回探测",
+                             detail: "验证 BLE 能否读回仪表固件 · 结果记录到报告")
+            }
+            .buttonStyle(.plain)
+            .disabled(model.ota?.running == true)
+            Text("实验功能：发送寄存器读 0x01 与候选 IAP 读 0x0B，共 5 步；全程不发送 IAP BEGIN/WRITE/CRC/RESET。0x0B 为未知命令，理论风险非零。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     // MARK: - Custom firmware
 
     private var customCard: some View {
@@ -397,7 +428,7 @@ struct VehicleHandshakeView: View {
     }
 
     private func progressCard(_ ota: VehicleHandshakeModel.OTAState) -> some View {
-        Card(title: ota.outcome ?? "写入中", subtitle: ota.title) {
+        Card(title: ota.outcome ?? ota.runningTitle, subtitle: ota.title) {
             if ota.running {
                 ProgressView(value: Double(max(0, min(100, ota.percent))), total: 100)
                     .tint(Theme.accent)

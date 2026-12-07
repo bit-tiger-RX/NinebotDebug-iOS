@@ -12,6 +12,11 @@ public enum NinebotFrames {
     public static let cmdIAPCRC: UInt8 = 9
     public static let cmdIAPReset: UInt8 = 10
     public static let cmdWriteNR: UInt8 = 3
+    /// Standard Ninebot register read (experimental readback probe control group).
+    public static let cmdRead: UInt8 = 1
+    /// Candidate IAP readback command: the only unused command inside the
+    /// IAP ACK range 7...11. Experimental, never verified against a vehicle.
+    public static let cmdIAPReadProbe: UInt8 = 11
 
     public static let disIAPLength = 128
     public static let tftIAPLength = 128
@@ -29,6 +34,9 @@ public enum NinebotFrames {
     public static let iapResetSettle: TimeInterval = 1.5
     public static let handleRGBWriteInterval: TimeInterval = 0.120
     public static let tftSmallPacketInterval: TimeInterval = 0.010
+    /// Per-step timeout of the experimental readback probe; a timeout is an
+    /// expected outcome (the device may simply ignore unknown commands).
+    public static let probeTimeout: TimeInterval = 2
 
     /// `buildBoardPlainFrame`: 5A A5 len 3E board command index data.
     public static func boardPlainFrame(
@@ -58,6 +66,53 @@ public enum NinebotFrames {
 
     public static func iapPayload(_ response: [UInt8]) -> [UInt8] {
         response.count <= 7 ? [] : Array(response[7...])
+    }
+
+    /// One step of the experimental DIS firmware-readback probe (spike).
+    /// Read-shaped frames only: never IAP BEGIN/WRITE/CRC/RESET, because
+    /// BEGIN may erase the flash app region.
+    public struct ReadbackProbeStep {
+        public let name: String
+        public let command: UInt8
+        public let plain: [UInt8]
+    }
+
+    /// Probe plan: two register reads as the control group, then three
+    /// payload shapes of the unverified IAP read candidate 0x0B.
+    public static func disReadbackProbeSteps() -> [ReadbackProbeStep] {
+        [
+            ReadbackProbeStep(
+                name: "寄存器读 index=0x01", command: cmdRead,
+                plain: boardPlainFrame(board: boardDIS, command: cmdRead, index: 0x01, data: [])
+            ),
+            ReadbackProbeStep(
+                name: "寄存器读 index=0x1A", command: cmdRead,
+                plain: boardPlainFrame(board: boardDIS, command: cmdRead, index: 0x1A, data: [])
+            ),
+            ReadbackProbeStep(
+                name: "IAP 0x0B 偏移+长度", command: cmdIAPReadProbe,
+                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0,
+                                       data: intLE(0) + intLE(disIAPLength))
+            ),
+            ReadbackProbeStep(
+                name: "IAP 0x0B 仅长度", command: cmdIAPReadProbe,
+                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0,
+                                       data: intLE(disIAPLength))
+            ),
+            ReadbackProbeStep(
+                name: "IAP 0x0B 空载荷", command: cmdIAPReadProbe,
+                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0, data: [])
+            )
+        ]
+    }
+
+    /// Probe response: the DIS board echoes the request command (protocol2
+    /// style) or answers with the classic read-response command (request + 1).
+    public static func isReadbackProbeResponse(_ frame: [UInt8], command: UInt8) -> Bool {
+        guard frame.count >= 7 else { return false }
+        return frame[3] == boardDIS
+            && frame[4] == protocol2BTID
+            && (frame[5] == command || frame[5] == command &+ 1)
     }
 
     /// `calculateIapCrc`: one's complement of the byte sum.
