@@ -5,7 +5,7 @@
 - 原始 Android 实现（Java）：**EVWD1337** — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
 - iOS 移植（SwiftUI + CoreBluetooth）：**JiuJiuyu77** — [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
 - 本仓库：在 JiuJiuyu77 移植版基础上修复实车连接闪退、加入一键出包，并完成 MZ3 30 实车验证
-- 同步上游：EVWD1337 **v2.7.9**（F2z 110 / F2z 110 Max 固件、F2Z 救砖、OTA 剩余时间、免责声明提醒）
+- 同步上游：EVWD1337 **v2.8.0**（FZ330 固件、MZMIX2024 独立灯光设置、灯效固件 v6、贡献人员说明）
 
 只包含 Android 工具本身的功能，不再合并投屏 / BFG 校准等其他项目。
 
@@ -22,6 +22,8 @@
 | DIS 原厂 / 速度解锁 / 时间电压 V1/V2 | `confirmDis*Ota()` | 7 种方案（含 F2z 110 / F2z 110 Max）、同样两次确认 |
 | F2Z 救砖固件（仅 F2z 110） | `confirmF2zRescueOta()` | 同名入口，独立资产与提示 |
 | TFT 原厂固件 | `confirmTftOta()` | MzMIX 系列 v341、F2z 110 v342 |
+| 独立灯光设置（仅 MZMIX2024） | `LightingProtocol`（0xF1） | P 档灯 / 行车灯，单色/爆闪/呼吸 + RGB 调色 |
+| 灯效固件 v6 | `confirmPBreathFirmwareOta()` | 同资产同 SHA-256，写入 DIS 后解锁灯光设置 |
 | OTA 剩余时间估算 | `updateOtaRemainingTime()`（平滑分包速率） | 同名逻辑，写在进度详情里 |
 | 自定义 DIS/TFT 固件导入 | `ACTION_OPEN_DOCUMENT` + SHA-256 | 文档选择器 + SHA-256 |
 | DIS/TFT IAP 写入 | `runDisOta` / `runTftOta`（128 字节分包、CRC、status=5 重传、TFT 断点） | `VehicleBleClient` 中同名方法 |
@@ -45,7 +47,7 @@ ios/NinebotDebug/             应用层（CoreBluetooth + SwiftUI）
   PairingKeyStore.swift       配对密钥（钥匙串）
   VehicleHandshakeModel.swift 界面状态机
   UI/                         新界面（SwiftUI）
-  Resources/                  19 个内置 DIS/TFT 固件（含 F2z 110 / 110 Max、F2Z 救砖）
+  Resources/                  22 个内置 DIS/TFT/灯效固件（含 FZ330、F2z、F2Z 救砖、灯光 v6）
 Tests/NinebotDebugCoreTests/  Java 生成的逐字节向量 + 目录/帧测试
 docs/PORTING.md               逐文件对照与平台差异
 ```
@@ -113,10 +115,10 @@ Token 权限：
 
 | 项 | 结果 |
 |---|---|
-| `swift test` | **19/19 通过**（Java 向量 + 目录 + 帧 + ACK + MD5/SHA-1） |
+| `swift test` | **27/27 通过**（Java 向量 + 目录 + 帧 + ACK + 灯效协议 + MD5/SHA-1） |
 | iOS 编译 | Xcode 27.2 / iOS SDK 27.2 · **BUILD SUCCEEDED** |
-| 固件资源 | 19 个 .bin 已进 bundle（约 10 MB 的 IPA） |
-| IPA SHA-256 | 本地构建示例 `da4a5805aabe2c16c14919b198cd1fcd431540821204e5084f16ba93ae7cad09`（CI 产物 SHA 见 Release 附件） |
+| 固件资源 | 22 个 .bin 已进 bundle（约 12 MB 的 IPA） |
+| IPA SHA-256 | 本地构建示例 `a92971444f9ac2d43466d1f5a81e60b75e8c3a9958a49c65eade70194f95ebee`（CI 产物 SHA 见 Release 附件） |
 
 ## 实车验证
 
@@ -137,5 +139,6 @@ Token 权限：
 - **EVWD1337**：原始 Android（Java）实现与协议/固件资料 — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
 - **JiuJiuyu77**：在此基础上完成 iOS 移植（SwiftUI + CoreBluetooth）— [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
 - **Jun28-CncU**：一键出包（Actions 自动构建 + 滚动 Release + `publish.sh`）思路参考 — [Jun28-CncU/NinebotDebug-iOS](https://github.com/Jun28-CncU/NinebotDebug-iOS)
+- **恒归雨、荧**：固件测试；**兵尐**：FZ330 固件
 
 本仓库在 JiuJiuyu77 的移植版上修复了实车连接闪退问题，补充了一键出包流程，并完成 MZ3 30 实车验证。

@@ -415,6 +415,83 @@ public final class VehicleBleClient: NSObject {
 
     // MARK: - OTA
 
+    // MARK: - Independent lighting (DIS v601, index 0xF1)
+
+    public func readLighting(completion: @escaping (Result<LightingProtocol.Settings, Error>) -> Void) {
+        exchangeLighting(changed: nil, completion: completion)
+    }
+
+    public func setLighting(_ state: LightingProtocol.State,
+                            completion: @escaping (Result<LightingProtocol.Settings, Error>) -> Void) {
+        exchangeLighting(changed: state, completion: completion)
+    }
+
+    public func resetLighting(zone: Int,
+                              completion: @escaping (Result<LightingProtocol.Settings, Error>) -> Void) {
+        exchangeLighting(changed: LightingProtocol.defaultState(zone), completion: completion)
+    }
+
+    /// 先读整车灯效，再按“单区域替换”写回，保证 P 档灯与行车灯同时生效。
+    private func exchangeLighting(changed: LightingProtocol.State?,
+                                  completion: @escaping (Result<LightingProtocol.Settings, Error>) -> Void) {
+        stateQueue.async {
+            guard self.authenticated else {
+                completion(.failure(Failure.message("车辆尚未完成 Encryption2 认证")))
+                return
+            }
+            guard !self.otaInProgress, self.pending == nil else {
+                completion(.failure(Failure.message("已有固件或诊断操作正在执行")))
+                return
+            }
+            self.performRequest(
+                plain: LightingProtocol.readRequest(),
+                initial: false,
+                predicate: LightingProtocol.isReply,
+                timeout: 5
+            ) { readResult in
+                switch readResult {
+                case .failure(let error):
+                    completion(.failure(error))
+                case .success(let reply):
+                    let current: LightingProtocol.Settings
+                    do {
+                        current = try LightingProtocol.readSettings(reply)
+                    } catch {
+                        completion(.failure(error))
+                        return
+                    }
+                    guard let changed else {
+                        completion(.success(current))
+                        return
+                    }
+                    let expected = current.with(changed)
+                    self.performRequest(
+                        plain: LightingProtocol.setRequest(expected),
+                        initial: false,
+                        predicate: LightingProtocol.isReply,
+                        timeout: 5
+                    ) { writeResult in
+                        switch writeResult {
+                        case .failure(let error):
+                            completion(.failure(error))
+                        case .success(let ack):
+                            do {
+                                let applied = try LightingProtocol.readSettings(ack)
+                                guard expected.sameSetting(applied) else {
+                                    completion(.failure(Failure.message("固件回执的模式或颜色与请求不一致")))
+                                    return
+                                }
+                                completion(.success(applied))
+                            } catch {
+                                completion(.failure(error))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public func startDisOta(
         firmware: [UInt8],
         listener otaListener: DisOtaListener,

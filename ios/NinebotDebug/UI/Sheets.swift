@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import NinebotDebugCore
 
 // MARK: - Disclaimer (Android SplashActivity)
 
@@ -40,6 +41,9 @@ struct DisclaimerView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Text("固件测试：恒归雨、荧　·　FZ330 固件：兵尐")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
                 .font(.system(size: 15))
                 .lineSpacing(4)
@@ -169,6 +173,86 @@ struct ColorSheet: View {
             .padding(20)
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle("灯条颜色")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Independent lighting editor
+
+struct LightingEditorSheet: View {
+    let zone: Int
+    let initial: LightingProtocol.State?
+
+    @EnvironmentObject private var model: VehicleHandshakeModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var mode: Int
+    @State private var color: Color
+
+    init(zone: Int, initial: LightingProtocol.State?) {
+        self.zone = zone
+        self.initial = initial
+        let state = initial ?? LightingProtocol.defaultState(zone)
+        _mode = State(initialValue: state.mode)
+        _color = State(initialValue: Color(hex: state.rgb))
+    }
+
+    private var components: (red: Int, green: Int, blue: Int) {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return (Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 22) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(color)
+                    .frame(height: 84)
+
+                Picker("模式", selection: $mode) {
+                    Text("单色").tag(LightingProtocol.solid)
+                    Text("爆闪").tag(LightingProtocol.strobe)
+                    Text("呼吸").tag(LightingProtocol.breathing)
+                }
+                .pickerStyle(.segmented)
+
+                ColorPicker("颜色", selection: $color, supportsOpacity: false)
+                    .font(.headline)
+
+                Spacer()
+
+                HStack(spacing: 12) {
+                    Button("恢复默认") {
+                        model.resetLighting(zone: zone)
+                        dismiss()
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canEditLighting)
+
+                    Button {
+                        let rgb = components
+                        model.applyLighting(zone: zone, mode: mode,
+                                            red: rgb.red, green: rgb.green, blue: rgb.blue)
+                        dismiss()
+                    } label: {
+                        Text("写入车辆")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.accent)
+                    .disabled(!model.canEditLighting)
+                }
+            }
+            .padding(20)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle(LightingProtocol.zoneName(zone))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

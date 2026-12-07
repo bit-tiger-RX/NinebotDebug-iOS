@@ -50,6 +50,7 @@ final class VehicleHandshakeModel: ObservableObject {
         case stock
         case speed
         case f2zRescue
+        case pBreath
         case voltageUnlock
         case voltageStock
         case tftStock
@@ -73,6 +74,9 @@ final class VehicleHandshakeModel: ObservableObject {
     @Published var customDIS: LocalFirmware?
     @Published var customTFT: LocalFirmware?
     @Published var lightColor: UInt32 = 0xFFFF40A0
+    @Published private(set) var lightingParking: LightingProtocol.State?
+    @Published private(set) var lightingRunning: LightingProtocol.State?
+    @Published private(set) var lightingBusy = false
     @Published var alertMessage: String?
 
     private let scanner = VehicleScanner()
@@ -140,6 +144,9 @@ final class VehicleHandshakeModel: ObservableObject {
     var hasVoltageVariants: Bool { FirmwareLibrary.isMzMixProfile(selectedFirmware) }
     var showsF2zRescue: Bool { FirmwareLibrary.isF2z110Profile(selectedFirmware) }
     var tftTitle: String { FirmwareLibrary.isF2z110Profile(selectedFirmware) ? "TFT · 原厂 v342" : "TFT · 原厂 v341" }
+    /// 独立灯光设置与灯效固件仅对 MZMIX2024（DIS v601）开放。
+    var supportsLighting: Bool { FirmwareLibrary.hasLightingSettings(selectedFirmware) }
+    var canEditLighting: Bool { supportsLighting && isAuthenticated && !lightingBusy && ota?.running != true }
     var isThirdPartySpeed: Bool { FirmwareLibrary.isThirdPartySpeedProfile(selectedFirmware) }
     var speedThirdPartyNote: String? {
         isThirdPartySpeed ? "第三方用户上传固件" : nil
@@ -208,6 +215,9 @@ final class VehicleHandshakeModel: ObservableObject {
     private func resetConnection(_ message: String) {
         isAuthenticated = false
         identity = nil
+        lightingParking = nil
+        lightingRunning = nil
+        lightingBusy = false
         phase = .failed
         status(message)
     }
@@ -406,6 +416,12 @@ final class VehicleHandshakeModel: ObservableObject {
                                 sha: FirmwareLibrary.rescueSha256(for: selectedFirmware),
                                 size: FirmwareLibrary.disEncryptedSize(for: selectedFirmware),
                                 title: "F2Z救砖固件")
+        case .pBreath:
+            guard supportsLighting else { throw FlashError.unsupported("灯效固件仅适用于 MZMIX2024") }
+            return try assetJob(FirmwareLibrary.lightingFirmwareAsset,
+                                sha: FirmwareLibrary.lightingFirmwareSha256,
+                                size: FirmwareLibrary.lightingFirmwareEncryptedSize,
+                                title: "灯效固件 v6")
         case .voltageUnlock:
             guard let name = FirmwareLibrary.voltageAsset(for: selectedFirmware, stock: false),
                   let sha = FirmwareLibrary.voltageSha256(for: selectedFirmware, stock: false) else {
@@ -499,6 +515,86 @@ final class VehicleHandshakeModel: ObservableObject {
         }
     }
 
+    // MARK: - Independent lighting (MZMIX2024)
+
+    func reloadLighting() {
+        guard supportsLighting else { return }
+        guard isAuthenticated else {
+            alertMessage = "车辆尚未完成 Encryption2 认证"
+            return
+        }
+        guard !lightingBusy, ota?.running != true else { return }
+        lightingBusy = true
+        status("正在读取灯效配置…")
+        client.readLighting { result in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.lightingBusy = false
+                switch result {
+                case .success(let settings):
+                    self.applyLightingSettings(settings)
+                    self.status("灯效配置已读取")
+                    self.log("[灯光] 读取 P=\(LightingProtocol.modeName(settings.parking.mode))"
+                        + " / 行车=\(LightingProtocol.modeName(settings.running.mode))")
+                case .failure(let error):
+                    self.status("读取灯效失败：\(error.localizedDescription)。请确认已写入灯效固件 v6")
+                }
+            }
+        }
+    }
+
+    func applyLighting(zone: Int, mode: Int, red: Int, green: Int, blue: Int) {
+        guard canEditLighting else {
+            alertMessage = "请先完成车辆认证并等待当前操作结束"
+            return
+        }
+        let state = LightingProtocol.State(zone: zone, mode: mode, red: red, green: green, blue: blue)
+        lightingBusy = true
+        status("正在写入\(LightingProtocol.zoneName(zone))…")
+        client.setLighting(state) { result in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.lightingBusy = false
+                switch result {
+                case .success(let settings):
+                    self.applyLightingSettings(settings)
+                    self.status("\(LightingProtocol.zoneName(zone))已收到固件回执")
+                    self.log("[灯光] \(LightingProtocol.zoneName(zone)) → "
+                        + "\(LightingProtocol.modeName(state.mode)) \(String(format: "#%02X%02X%02X", red, green, blue))")
+                case .failure(let error):
+                    self.status("写入灯效失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    func resetLighting(zone: Int) {
+        guard canEditLighting else { return }
+        lightingBusy = true
+        client.resetLighting(zone: zone) { result in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.lightingBusy = false
+                switch result {
+                case .success(let settings):
+                    self.applyLightingSettings(settings)
+                    self.status("\(LightingProtocol.zoneName(zone))已恢复默认")
+                case .failure(let error):
+                    self.status("恢复默认失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    func lightingState(_ zone: Int) -> LightingProtocol.State? {
+        zone == LightingProtocol.running ? lightingRunning : lightingParking
+    }
+
+    private func applyLightingSettings(_ settings: LightingProtocol.Settings) {
+        lightingParking = settings.parking
+        lightingRunning = settings.running
+    }
+
     // MARK: - Helpers
 
     func status(_ text: String) {
@@ -546,6 +642,7 @@ extension VehicleHandshakeModel: VehicleBleClient.Listener {
         Task { @MainActor in
             self.isAuthenticated = true
             self.phase = .authenticated
+            if self.supportsLighting { self.reloadLighting() }
         }
     }
 

@@ -12,6 +12,8 @@ struct VehicleHandshakeView: View {
     @State private var showLog = false
     @State private var prompt: FlashPrompt?
     @State private var showProfilePicker = false
+    @State private var showLightingSheet = false
+    @State private var lightingZone = LightingProtocol.parking
 
     var body: some View {
         NavigationStack {
@@ -23,6 +25,7 @@ struct VehicleHandshakeView: View {
                     firmwareCard
                     writeCard
                     customCard
+                    if model.supportsLighting { lightingCard }
                     lightCard
                     logCard
                 }
@@ -42,6 +45,9 @@ struct VehicleHandshakeView: View {
             }
             .sheet(isPresented: $showLog) { LogSheet() }
             .sheet(isPresented: $showColorSheet) { ColorSheet() }
+            .sheet(isPresented: $showLightingSheet) {
+                LightingEditorSheet(zone: lightingZone, initial: model.lightingState(lightingZone))
+            }
             .sheet(isPresented: $importDIS) {
                 FirmwareImporter(tft: false) { url in
                     model.importFirmware(from: url, tft: false)
@@ -268,6 +274,11 @@ struct VehicleHandshakeView: View {
                 operation(.f2zRescue, icon: "lifepreserver", title: "DIS · F2Z 救砖固件",
                           detail: "仅用于 F2z 110 被 MZ2024 引导层拒绝的情况", destructive: true)
             }
+            if model.supportsLighting {
+                Divider()
+                operation(.pBreath, icon: "lightbulb", title: "DIS · 灯效固件 v6",
+                          detail: "MZMIX2024 独立 P 档 / 行车灯调色所需", destructive: true)
+            }
             if model.hasVoltageVariants {
                 Divider()
                 operation(.voltageUnlock, icon: "textformat.123", title: "DIS · 显示解锁 + 时间电压",
@@ -361,6 +372,51 @@ struct VehicleHandshakeView: View {
 
     // MARK: - Light
 
+    private var lightingCard: some View {
+        Card(title: "灯光设置", subtitle: "P 档灯 / 行车灯 · 仅 MZMIX2024") {
+            if model.lightingParking == nil || model.lightingRunning == nil {
+                Text(model.lightingBusy ? "正在读取灯效配置…" : "尚未读取车端灯效")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                lightingRow(zone: LightingProtocol.parking, state: model.lightingParking)
+                Divider()
+                lightingRow(zone: LightingProtocol.running, state: model.lightingRunning)
+            }
+            HStack {
+                Button("读取") { model.reloadLighting() }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canEditLighting)
+                if model.lightingBusy { ProgressView().controlSize(.small) }
+                Spacer()
+                Text("设置仅本次开机有效")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func lightingRow(zone: Int, state: LightingProtocol.State?) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(hex: state?.rgb ?? 0xFF000000))
+                .frame(width: 38, height: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LightingProtocol.zoneName(zone)).font(.subheadline.weight(.medium))
+                Text(state.map { "\(LightingProtocol.modeName($0.mode)) · \(String(format: "#%02X%02X%02X", $0.red, $0.green, $0.blue))" } ?? "未读取")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("调整") {
+                lightingZone = zone
+                showLightingSheet = true
+            }
+            .buttonStyle(.bordered)
+            .disabled(!model.canEditLighting)
+        }
+    }
+
     private var lightCard: some View {
         Card(title: "灯条颜色", subtitle: "两侧 RGB 同时设置") {
             HStack(spacing: 14) {
@@ -442,6 +498,12 @@ private struct FlashPrompt: Identifiable {
                     + "仅用于 F2Z 被 MZ2024 DIS 引导层拒绝 raw F2ZVCU 的情况。\n"
                     + "救砖包外层为 RAW MZMIXVC1，内部 F2Z v865 载荷保持不变。\n\n"
                     + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
+            }
+            if kind == .pBreath {
+                text = "目标：DIS 板 0x01\n\n"
+                    + "MZMIX2024 / ACM32F403 / DIS v601\n"
+                    + "写入后可使用 P 档灯、行车灯独立调色；设置仅本次开机有效。\n\n"
+                    + "请确认本车仪表型号一致，写入期间保持车辆上电。"
             }
             return text
         case .second:

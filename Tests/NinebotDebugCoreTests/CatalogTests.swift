@@ -24,6 +24,7 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "2PDE00000000000"), FirmwareLibrary.mzMix25)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "1RDF00000000000"), FirmwareLibrary.mmax2_110P)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "0KDK00000000000"), FirmwareLibrary.f2z110)
+        XCTAssertEqual(FirmwareLibrary.profile(forSerial: "36DC00000000000"), FirmwareLibrary.fz330)
         XCTAssertNil(FirmwareLibrary.profile(forSerial: "ZZZZ00000000000"))
     }
 }
@@ -43,6 +44,7 @@ final class FirmwareLibraryTests: XCTestCase {
         XCTAssertTrue(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mzMixV2))
         XCTAssertTrue(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.f2z110))
         XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.f2z110Max))
+        XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.fz330))
         XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mz3_30))
     }
 
@@ -63,6 +65,13 @@ final class FirmwareLibraryTests: XCTestCase {
         XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMix25))
         XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMixV1))
         XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.f2z110))
+        XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.fz330))
+    }
+
+    func testLightingSettingsScope() {
+        XCTAssertTrue(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.mzMixV1))
+        XCTAssertFalse(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.mzMixV2))
+        XCTAssertFalse(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.fz330))
     }
 
     func testLabels() {

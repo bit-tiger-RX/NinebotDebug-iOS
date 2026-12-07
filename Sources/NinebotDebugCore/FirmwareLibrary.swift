@@ -13,8 +13,9 @@ public enum FirmwareLibrary {
     public static let mzMix25 = "MZ MIX 25"
     public static let f2z110 = "F2z 110"
     public static let f2z110Max = "F2z 110 Max"
+    public static let fz330 = "FZ330"
 
-    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25, f2z110, f2z110Max]
+    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25, f2z110, f2z110Max, fz330]
 
     // MARK: - Assets and hashes
 
@@ -74,6 +75,18 @@ public enum FirmwareLibrary {
     public static let f2z110MaxSpeedSha256 = "30f8b20f906e0fbe3b8988970099cb7aa4873ebe4c53358f57671ee8e0fb37e0"
     public static let f2z110MaxEncryptedSize = 423_320
 
+    // FZ330 DIS 61358（识别码 36DC）：无 TFT、无救砖资产。
+    public static let fz330StockAsset = "FZ330_DIS_61358_stock.bin"
+    public static let fz330StockSha256 = "87b9c481a582a1d8f7ee98728470778fda569b98ef75d44415e075ffdbc2d86d"
+    public static let fz330SpeedAsset = "FZ330_DIS_61358_speed_v4.bin"
+    public static let fz330SpeedSha256 = "911364703f9833233b3b25f21ce02428cae53942d85f029fe1f1bcb85bf0f7f0"
+    public static let fz330EncryptedSize = 404_728
+
+    /// MZMIX2024 独立灯效（P 档 / 行车灯）所需 DIS 固件 v6。
+    public static let lightingFirmwareAsset = "DIS_v601_v4_Lighting_BLE_v6_blueEncrypt.bin"
+    public static let lightingFirmwareSha256 = "dff6cddcd99fffc85588f7da0577696a3fce3443e91b398f973227eb9182439e"
+    public static let lightingFirmwareEncryptedSize = 392_712
+
     // MARK: - Profile predicates (Android: isMzMixProfile ...)
 
     public static func isMzMixProfile(_ firmware: String) -> Bool {
@@ -94,6 +107,13 @@ public enum FirmwareLibrary {
         isF2z110Profile(firmware) || isF2z110MaxProfile(firmware)
     }
 
+    public static func isFz330Profile(_ firmware: String) -> Bool { firmware == fz330 }
+
+    /// 独立灯光设置只对 MZMIX2024（DIS v601）生效。
+    public static func hasLightingSettings(_ firmware: String) -> Bool {
+        firmware == mzMixV1
+    }
+
     public static func isThirdPartySpeedProfile(_ firmware: String) -> Bool {
         isMmax2Profile(firmware) || isMzMix25Profile(firmware)
     }
@@ -108,6 +128,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return "MZ3 30" }
         if isF2z110MaxProfile(firmware) { return "F2z 110 Max v2401" }
         if isF2z110Profile(firmware) { return "F2z 110 v865" }
+        if isFz330Profile(firmware) { return "FZ330 DIS 61358" }
         return "MZMIX2024"
     }
 
@@ -119,6 +140,7 @@ public enum FirmwareLibrary {
         if isMzMix25Profile(firmware) { return mzMix25StockAsset }
         if isF2z110MaxProfile(firmware) { return f2z110MaxStockAsset }
         if isF2z110Profile(firmware) { return f2z110StockAsset }
+        if isFz330Profile(firmware) { return fz330StockAsset }
         if isMzMixProfile(firmware) { return disStockAsset }
         return nil
     }
@@ -129,6 +151,7 @@ public enum FirmwareLibrary {
         if isMzMix25Profile(firmware) { return mzMix25StockSha256 }
         if isF2z110MaxProfile(firmware) { return f2z110MaxStockSha256 }
         if isF2z110Profile(firmware) { return f2z110StockSha256 }
+        if isFz330Profile(firmware) { return fz330StockSha256 }
         if isMzMixProfile(firmware) { return disStockSha256 }
         return nil
     }
@@ -139,6 +162,7 @@ public enum FirmwareLibrary {
         if isMzMix25Profile(firmware) { return mzMix25SpeedAsset }
         if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedAsset }
         if isF2z110Profile(firmware) { return f2z110SpeedAsset }
+        if isFz330Profile(firmware) { return fz330SpeedAsset }
         if isMzMixProfile(firmware) { return disSpeedAsset }
         return nil
     }
@@ -149,6 +173,7 @@ public enum FirmwareLibrary {
         if isMzMix25Profile(firmware) { return mzMix25SpeedSha256 }
         if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedSha256 }
         if isF2z110Profile(firmware) { return f2z110SpeedSha256 }
+        if isFz330Profile(firmware) { return fz330SpeedSha256 }
         if isMzMixProfile(firmware) { return disSpeedSha256 }
         return nil
     }
@@ -159,6 +184,7 @@ public enum FirmwareLibrary {
         if isMzMix25Profile(firmware) { return mzMix25EncryptedSize }
         if isF2z110MaxProfile(firmware) { return f2z110MaxEncryptedSize }
         if isF2z110Profile(firmware) { return f2z110EncryptedSize }
+        if isFz330Profile(firmware) { return fz330EncryptedSize }
         if isMzMixProfile(firmware) { return disEncryptedSize }
         return nil
     }
@@ -221,6 +247,7 @@ public enum FirmwareLibrary {
         case "2PDE": return mzMix25
         case "1RDA", "1RDF": return mmax2_110P
         case "0KDK": return f2z110
+        case "36DC": return fz330
         default: return nil
         }
     }
@@ -249,6 +276,8 @@ public enum FirmwareLibrary {
         case mzMix25SpeedSha256: return "MZ MIX 25 v3.1.5 第三方解速"
         case f2z110MaxStockSha256: return "F2z 110 Max DIS 2401 原厂"
         case f2z110MaxSpeedSha256: return "F2z 110 Max DIS 2401 解速"
+        case fz330StockSha256: return "FZ330 DIS 61358 原厂"
+        case fz330SpeedSha256: return "FZ330 DIS 61358 解速 v4"
         default: return nil
         }
     }
