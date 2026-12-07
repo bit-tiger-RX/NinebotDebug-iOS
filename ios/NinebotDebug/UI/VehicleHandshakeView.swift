@@ -83,7 +83,7 @@ struct VehicleHandshakeView: View {
                 Button("开始探测", role: .destructive) { model.probeFirmwareReadback() }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("将向 DIS 板发送 5 条读形态请求（寄存器读 0x01 ×2、实验性 IAP 读 0x0B ×3），每步最多等待 2 秒。\n\n不发送任何写入/擦除命令；0x0B 属未知命令，理论风险非零。探测期间保持车辆上电，全部原始响应会写入报告。")
+                Text("将向 DIS 板发送 66 条寄存器读请求（阳性对照 0x33/0xB1 + index 0x00–0x3F 扫描），每步最多等待 2 秒。\n\n只读不写，不发送任何 IAP 命令；全部原始响应会写入报告，用于判定寄存器空间是否存在 Flash 窗口。探测期间保持车辆上电。")
             }
             .alert("提示", isPresented: Binding(
                 get: { model.alertMessage != nil },
@@ -335,7 +335,7 @@ struct VehicleHandshakeView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.ota?.running == true)
-            Text("实验功能：发送寄存器读 0x01 与候选 IAP 读 0x0B，共 5 步；全程不发送 IAP BEGIN/WRITE/CRC/RESET。0x0B 为未知命令，理论风险非零。")
+            Text("实验功能·迭代2：阳性对照寄存器 0x33/0xB1 + 0x00–0x3F 扫描，共 66 步寄存器读；全程不发送 IAP BEGIN/WRITE/CRC/RESET。实车已证实读应答为 cmd 0x04 + index 回显。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

@@ -686,10 +686,11 @@ public final class VehicleBleClient: NSObject {
 
     // MARK: - Experimental firmware readback probe (spike)
 
-    /// Sends read-shaped frames only: register read 0x01 (control group) and
-    /// the unverified IAP read candidate 0x0B. Never sends IAP BEGIN/WRITE/
-    /// CRC/RESET (BEGIN may erase the flash app region). A step timeout is an
-    /// expected outcome and does not drop the connection.
+    /// Iteration 2 of the experimental probe: register reads only (positive
+    /// controls 0x33/0xB1 + 0x00–0x3F sweep). Never sends IAP BEGIN/WRITE/
+    /// CRC/RESET (BEGIN may erase the flash app region); 0x0B proven ignored
+    /// in app mode. A step timeout is an expected outcome and does not drop
+    /// the connection.
     public func probeDisFirmwareReadback(
         listener probeListener: ReadbackProbeListener,
         completion: @escaping (Result<Void, Error>) -> Void
@@ -705,8 +706,9 @@ public final class VehicleBleClient: NSObject {
         stateQueue.async { self.otaInProgress = true }
         workQueue.async {
             let steps = NinebotFrames.disReadbackProbeSteps()
-            probeListener.onProbeStage("DIS 固件读回探测（实验）：共 \(steps.count) 步，只发读形态帧，不发送 IAP BEGIN/WRITE/CRC/RESET")
+            probeListener.onProbeStage("DIS 固件读回探测（实验·迭代2）：共 \(steps.count) 步寄存器读（含阳性对照 0x33/0xB1），只发读形态帧，不发送 IAP BEGIN/WRITE/CRC/RESET")
             var responded = 0
+            var withData = [String]()
             for (index, step) in steps.enumerated() {
                 guard self.isAuthenticated else {
                     probeListener.onProbeStage("连接已断开，探测中止（完成 \(index)/\(steps.count) 步）")
@@ -717,7 +719,7 @@ public final class VehicleBleClient: NSObject {
                     let response = try self.perform(StateRequest(
                         plain: step.plain,
                         initial: false,
-                        predicate: { NinebotFrames.isReadbackProbeResponse($0, command: step.command) },
+                        predicate: { NinebotFrames.isReadbackProbeResponse($0, index: step.index) },
                         timeout: NinebotFrames.probeTimeout,
                         interim: { frame in
                             probeListener.onProbeStage("步骤 \(index + 1) 收到非匹配帧 \(Self.hexDump(frame))")
@@ -726,14 +728,18 @@ public final class VehicleBleClient: NSObject {
                     ))
                     responded += 1
                     let payload = NinebotFrames.iapPayload(response)
-                    probeListener.onProbeStage("步骤 \(index + 1) 响应 index/status=\(response[6]) payload=\(payload.count)B 原始帧 \(Self.hexDump(response))")
+                    if !payload.isEmpty {
+                        withData.append(String(format: "0x%02X(%dB)", step.index, payload.count))
+                    }
+                    probeListener.onProbeStage("步骤 \(index + 1) 响应 cmd=\(response[5]) payload=\(payload.count)B 原始帧 \(Self.hexDump(response))")
                 } catch {
                     probeListener.onProbeStage("步骤 \(index + 1) 无有效响应：\(error.localizedDescription)")
                 }
                 probeListener.onProbeProgress(stepIndex: index + 1, stepCount: steps.count)
                 Thread.sleep(forTimeInterval: 0.15)
             }
-            probeListener.onProbeStage("探测结束：\(responded)/\(steps.count) 步有响应；原始帧已写入报告，可分享用于分析")
+            let dataSummary = withData.isEmpty ? "无" : withData.joined(separator: " ")
+            probeListener.onProbeStage("探测结束：\(responded)/\(steps.count) 步有响应；有载荷寄存器：\(dataSummary)；原始帧已写入报告，可分享用于分析")
             self.stateQueue.async { self.otaInProgress = false }
             completion(.success(()))
         }

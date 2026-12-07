@@ -14,8 +14,11 @@ public enum NinebotFrames {
     public static let cmdWriteNR: UInt8 = 3
     /// Standard Ninebot register read (experimental readback probe control group).
     public static let cmdRead: UInt8 = 1
-    /// Candidate IAP readback command: the only unused command inside the
-    /// IAP ACK range 7...11. Experimental, never verified against a vehicle.
+    /// Register read response command, captured on a real MZ110 2025 vehicle
+    /// (2026-12 probe): cmd 0x04 + index echo + optional payload.
+    public static let cmdReadResponse: UInt8 = 4
+    /// Candidate IAP readback command. Proven silently ignored in app mode on
+    /// MZ110 2025 (2026-12 probe); kept for documentation only.
     public static let cmdIAPReadProbe: UInt8 = 11
 
     public static let disIAPLength = 128
@@ -74,45 +77,38 @@ public enum NinebotFrames {
     public struct ReadbackProbeStep {
         public let name: String
         public let command: UInt8
+        public let index: UInt8
         public let plain: [UInt8]
     }
 
-    /// Probe plan: two register reads as the control group, then three
-    /// payload shapes of the unverified IAP read candidate 0x0B.
+    /// Iteration 2 probe plan: positive controls 0x33/0xB1 (known live DIS
+    /// registers) followed by a 0x00–0x3F register sweep, to decide whether
+    /// the register space exposes any flash window. Register reads only.
     public static func disReadbackProbeSteps() -> [ReadbackProbeStep] {
-        [
-            ReadbackProbeStep(
-                name: "寄存器读 index=0x01", command: cmdRead,
-                plain: boardPlainFrame(board: boardDIS, command: cmdRead, index: 0x01, data: [])
-            ),
-            ReadbackProbeStep(
-                name: "寄存器读 index=0x1A", command: cmdRead,
-                plain: boardPlainFrame(board: boardDIS, command: cmdRead, index: 0x1A, data: [])
-            ),
-            ReadbackProbeStep(
-                name: "IAP 0x0B 偏移+长度", command: cmdIAPReadProbe,
-                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0,
-                                       data: intLE(0) + intLE(disIAPLength))
-            ),
-            ReadbackProbeStep(
-                name: "IAP 0x0B 仅长度", command: cmdIAPReadProbe,
-                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0,
-                                       data: intLE(disIAPLength))
-            ),
-            ReadbackProbeStep(
-                name: "IAP 0x0B 空载荷", command: cmdIAPReadProbe,
-                plain: boardPlainFrame(board: boardDIS, command: cmdIAPReadProbe, index: 0, data: [])
-            )
+        var steps = [
+            readStep(name: "阳性对照 寄存器读 0x33", index: 0x33),
+            readStep(name: "阳性对照 寄存器读 0xB1", index: 0xB1)
         ]
+        for index in 0x00...0x3F {
+            steps.append(readStep(name: String(format: "寄存器扫 index=0x%02X", index), index: UInt8(index)))
+        }
+        return steps
     }
 
-    /// Probe response: the DIS board echoes the request command (protocol2
-    /// style) or answers with the classic read-response command (request + 1).
-    public static func isReadbackProbeResponse(_ frame: [UInt8], command: UInt8) -> Bool {
+    private static func readStep(name: String, index: UInt8) -> ReadbackProbeStep {
+        ReadbackProbeStep(
+            name: name, command: cmdRead, index: index,
+            plain: boardPlainFrame(board: boardDIS, command: cmdRead, index: index, data: [])
+        )
+    }
+
+    /// Probe response: DIS board read response (cmd 0x04, captured on vehicle)
+    /// or protocol2 echo / classic cmd+1, with the requested index echoed in
+    /// byte 6 so a late response for another step cannot match this one.
+    public static func isReadbackProbeResponse(_ frame: [UInt8], index: UInt8) -> Bool {
         guard frame.count >= 7 else { return false }
-        return frame[3] == boardDIS
-            && frame[4] == protocol2BTID
-            && (frame[5] == command || frame[5] == command &+ 1)
+        guard frame[3] == boardDIS, frame[4] == protocol2BTID, frame[6] == index else { return false }
+        return frame[5] == cmdRead || frame[5] == cmdRead &+ 1 || frame[5] == cmdReadResponse
     }
 
     /// `calculateIapCrc`: one's complement of the byte sum.
