@@ -217,7 +217,7 @@ struct VehicleHandshakeView: View {
     // MARK: - Firmware
 
     private var firmwareCard: some View {
-        Card(title: "固件型号", subtitle: "扫描到 0WDA / 4LDA / 2PDE / 1RDA 会自动切换") {
+        Card(title: "固件型号", subtitle: "扫描到 0WDA / 4LDA / 2PDE / 2PDD / 1RDA 会自动切换") {
             Button {
                 guard model.ota?.running != true else { return }
                 showProfilePicker = true
@@ -420,34 +420,34 @@ struct VehicleHandshakeView: View {
 
 // MARK: - Confirmation
 
-private struct FlashPrompt: Identifiable {
-    enum Stage { case first, second }
-    let id = UUID()
-    let kind: VehicleHandshakeModel.FirmwareKind
-    let stage: Stage
+    private struct FlashPrompt: Identifiable {
+        enum Stage { case first, second }
+        let id = UUID()
+        let kind: VehicleHandshakeModel.FirmwareKind
+        let stage: Stage
 
-    var title: String { stage == .first ? "确认写入固件" : "二次确认" }
-    var confirmLabel: String { stage == .first ? "继续" : "确认写入" }
+        var title: String { stage == .first ? "确认写入固件" : "二次确认" }
+        var confirmLabel: String { stage == .first ? "继续" : "确认写入" }
 
-    var message: String {
-        let target = targetLabel
-        switch stage {
-        case .first:
-            var text = "目标：\(target)\n\n写入期间保持车辆上电，不要锁车或断开蓝牙。"
-            if kind == .speed {
-                text += "\n\n此固件只解除仪表速度显示上限，不包含时间电压、灯条或其他显示修改。"
+        var message: String {
+            let target = targetLabel
+            switch stage {
+            case .first:
+                var text = "目标：\(target)\n\n写入期间保持车辆上电，不要锁车或断开蓝牙。"
+                if kind == .speed {
+                    text += "\n\n此固件只解除仪表速度显示上限，不包含时间电压、灯条或其他显示修改。"
+                }
+                if kind == .f2zRescue {
+                    text = "目标：DIS 板 0x01\n\n"
+                        + "仅用于 F2Z 被 MZ2024 DIS 引导层拒绝 raw F2ZVCU 的情况。\n"
+                        + "救砖包外层为 RAW MZMIXVC1，内部 F2Z v865 载荷保持不变。\n\n"
+                        + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
+                }
+                return text
+            case .second:
+                return "即将向 \(target) 写入固件。\n\n再次确认继续写入。"
             }
-            if kind == .f2zRescue {
-                text = "目标：DIS 板 0x01\n\n"
-                    + "仅用于 F2Z 被 MZ2024 DIS 引导层拒绝 raw F2ZVCU 的情况。\n"
-                    + "救砖包外层为 RAW MZMIXVC1，内部 F2Z v865 载荷保持不变。\n\n"
-                    + "写入期间保持车辆上电，不要锁车或断开蓝牙。"
-            }
-            return text
-        case .second:
-            return "即将向 \(target) 写入固件。\n\n再次确认继续写入。"
         }
-    }
 
     private var targetLabel: String {
         switch kind {

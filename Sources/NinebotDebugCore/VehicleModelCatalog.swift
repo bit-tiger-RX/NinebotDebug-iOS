@@ -22,7 +22,7 @@ public enum VehicleModelCatalog {
         Entry(code: "2PDE", name: "MzMIX 2025"),
         Entry(code: "2PDA", name: "MzMAX 2025"),
         Entry(code: "0WDA", name: "MzMIX 2024"),
-        Entry(code: "2PDD", name: "Mz110"),
+        Entry(code: "2PDD", name: "Mz110 2025"),
         Entry(code: "2VDA", name: "MMAX110 Mk2"),
         Entry(code: "2PDA", name: "MMAX2 110P"),
         Entry(code: "1RDA", name: "MMAX2 110P"),

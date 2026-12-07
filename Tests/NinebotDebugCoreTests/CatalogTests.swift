@@ -5,6 +5,7 @@ final class CatalogTests: XCTestCase {
     func testModelMerge() {
         XCTAssertEqual(VehicleModelCatalog.displayName("2PDA000000000"), "MzMAX 2025 / MMAX2 110P")
         XCTAssertEqual(VehicleModelCatalog.displayName("0WDA00000000000"), "MzMIX 2024")
+        XCTAssertEqual(VehicleModelCatalog.displayName("2PDD00000000000"), "Mz110 2025")
         XCTAssertNil(VehicleModelCatalog.displayName("ZZZZ"))
     }
 
@@ -22,6 +23,7 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "0WDAB2422J3513"), FirmwareLibrary.mzMixV2)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "4LDA00000000000"), FirmwareLibrary.mz3_30)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "2PDE00000000000"), FirmwareLibrary.mzMix25)
+        XCTAssertEqual(FirmwareLibrary.profile(forSerial: "2PDD00000000000"), FirmwareLibrary.mz110_25)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "1RDF00000000000"), FirmwareLibrary.mmax2_110P)
         XCTAssertEqual(FirmwareLibrary.profile(forSerial: "0KDK00000000000"), FirmwareLibrary.f2z110)
         XCTAssertNil(FirmwareLibrary.profile(forSerial: "ZZZZ00000000000"))
@@ -61,8 +63,26 @@ final class FirmwareLibraryTests: XCTestCase {
     func testThirdPartyFlag() {
         XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mmax2_110P))
         XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMix25))
+        XCTAssertTrue(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mz110_25))
         XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.mzMixV1))
         XCTAssertFalse(FirmwareLibrary.isThirdPartySpeedProfile(FirmwareLibrary.f2z110))
+    }
+
+    func testMz110ReusesMzMIX25Assets() {
+        XCTAssertEqual(FirmwareLibrary.stockAsset(for: FirmwareLibrary.mz110_25),
+                       FirmwareLibrary.mzMix25StockAsset)
+        XCTAssertEqual(FirmwareLibrary.speedAsset(for: FirmwareLibrary.mz110_25),
+                       FirmwareLibrary.mzMix25SpeedAsset)
+        XCTAssertEqual(FirmwareLibrary.stockSha256(for: FirmwareLibrary.mz110_25),
+                       FirmwareLibrary.mzMix25StockSha256)
+        XCTAssertEqual(FirmwareLibrary.speedSha256(for: FirmwareLibrary.mz110_25),
+                       FirmwareLibrary.mzMix25SpeedSha256)
+        XCTAssertEqual(FirmwareLibrary.disEncryptedSize(for: FirmwareLibrary.mz110_25),
+                       FirmwareLibrary.mzMix25EncryptedSize)
+        // MZ110 无 TFT / 救砖 / 时间电压资产。
+        XCTAssertFalse(FirmwareLibrary.hasTftFirmware(FirmwareLibrary.mz110_25))
+        XCTAssertNil(FirmwareLibrary.rescueAsset(for: FirmwareLibrary.mz110_25))
+        XCTAssertNil(FirmwareLibrary.voltageAsset(for: FirmwareLibrary.mz110_25, stock: true))
     }
 
     func testLabels() {
