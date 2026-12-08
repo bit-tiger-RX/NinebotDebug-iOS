@@ -144,6 +144,7 @@ Token 权限：
 
 - **EVWD1337**：原始 Android（Java）实现与协议/固件资料 — [EVWD1337/NinebotDebug](https://github.com/EVWD1337/NinebotDebug)
 - **JiuJiuyu77**：在此基础上完成 iOS 移植（SwiftUI + CoreBluetooth）— [JiuJiuyu77/NinebotDebug-iOS](https://github.com/JiuJiuyu77/NinebotDebug-iOS)
+- **bit-tiger-RX**：新增 MZ110 2025（2PDD）方案并完成 MZ110 实车验证，贡献实验性 DIS 固件读回探测（PR #1）— [bit-tiger-RX](https://github.com/bit-tiger-RX)
 - **Jun28-CncU**：一键出包（Actions 自动构建 + 滚动 Release + `publish.sh`）思路参考 — [Jun28-CncU/NinebotDebug-iOS](https://github.com/Jun28-CncU/NinebotDebug-iOS)
 - **恒归雨、荧**：固件测试；**兵尐**：FZ330 固件
 
