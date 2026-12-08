@@ -284,7 +284,7 @@ struct VehicleHandshakeView: View {
             }
             if model.supportsLighting {
                 Divider()
-                operation(.pBreath, icon: "lightbulb", title: "DIS · 灯效固件 v6",
+                operation(.pBreath, icon: "lightbulb", title: "DIS · 灯效固件 v7",
                           detail: "MZMIX2024 独立 P 档 / 行车灯调色所需", destructive: true)
             }
             if model.hasVoltageVariants {
@@ -533,7 +533,7 @@ private struct FlashPrompt: Identifiable {
             if kind == .pBreath {
                 text = "目标：DIS 板 0x01\n\n"
                     + "MZMIX2024 / ACM32F403 / DIS v601\n"
-                    + "写入后可使用 P 档灯、行车灯独立调色；设置仅本次开机有效。\n\n"
+                    + "写入灯效固件 v7 后可使用 P 档灯、行车灯独立调色；设置仅本次开机有效。\n\n"
                     + "请确认本车仪表型号一致，写入期间保持车辆上电。"
             }
             return text

@@ -91,10 +91,10 @@ public enum FirmwareLibrary {
     public static let fz330SpeedSha256 = "911364703f9833233b3b25f21ce02428cae53942d85f029fe1f1bcb85bf0f7f0"
     public static let fz330EncryptedSize = 404_728
 
-    /// MZMIX2024 独立灯效（P 档 / 行车灯）所需 DIS 固件 v6。
-    public static let lightingFirmwareAsset = "DIS_v601_v4_Lighting_BLE_v6_blueEncrypt.bin"
-    public static let lightingFirmwareSha256 = "dff6cddcd99fffc85588f7da0577696a3fce3443e91b398f973227eb9182439e"
-    public static let lightingFirmwareEncryptedSize = 392_712
+    /// MZMIX2024 独立灯效（P 档 / 行车灯）所需 DIS 固件 v7。
+    public static let lightingFirmwareAsset = "DIS_v601_v4_Lighting_BLE_v7_blueEncrypt.bin"
+    public static let lightingFirmwareSha256 = "86c6906a5bc358d158902eb5a68ec6f907bdede15a8ec4c1679dd892b9a1691f"
+    public static let lightingFirmwareEncryptedSize = 392_968
 
     // MARK: - Profile predicates (Android: isMzMixProfile ...)
 

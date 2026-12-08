@@ -75,6 +75,10 @@ final class FirmwareLibraryTests: XCTestCase {
         XCTAssertTrue(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.mzMixV1))
         XCTAssertFalse(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.mzMixV2))
         XCTAssertFalse(FirmwareLibrary.hasLightingSettings(FirmwareLibrary.fz330))
+        // 同步上游 v2.8.1 的 MZMIX2024 灯效固件 v7。
+        XCTAssertEqual(FirmwareLibrary.lightingFirmwareEncryptedSize, 392_968)
+        XCTAssertEqual(FirmwareLibrary.lightingFirmwareSha256,
+                       "86c6906a5bc358d158902eb5a68ec6f907bdede15a8ec4c1679dd892b9a1691f")
     }
 
     func testMz110ReusesMzMIX25Assets() {

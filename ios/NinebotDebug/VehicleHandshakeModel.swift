@@ -468,7 +468,7 @@ final class VehicleHandshakeModel: ObservableObject {
             return try assetJob(FirmwareLibrary.lightingFirmwareAsset,
                                 sha: FirmwareLibrary.lightingFirmwareSha256,
                                 size: FirmwareLibrary.lightingFirmwareEncryptedSize,
-                                title: "灯效固件 v6")
+                                title: "灯效固件 v7")
         case .voltageUnlock:
             guard let name = FirmwareLibrary.voltageAsset(for: selectedFirmware, stock: false),
                   let sha = FirmwareLibrary.voltageSha256(for: selectedFirmware, stock: false) else {
@@ -584,7 +584,7 @@ final class VehicleHandshakeModel: ObservableObject {
                     self.log("[灯光] 读取 P=\(LightingProtocol.modeName(settings.parking.mode))"
                         + " / 行车=\(LightingProtocol.modeName(settings.running.mode))")
                 case .failure(let error):
-                    self.status("读取灯效失败：\(error.localizedDescription)。请确认已写入灯效固件 v6")
+                    self.status("读取灯效失败：\(error.localizedDescription)。请确认已写入灯效固件 v7")
                 }
             }
         }
