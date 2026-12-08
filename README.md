@@ -18,7 +18,7 @@
 | Encryption2 身份读取与认证 | `NinebotEncryption2` | 同名同算法（含预通信掩码、counter、MAC） |
 | 临时配对（车辆按键确认） | `pair()`：3 次前导 + 32 字节 secret + 60 秒超时 | 同名方法、同样时序 |
 | 配对密钥保存 | Android Keystore + SharedPreferences | iOS 钥匙串（按车架号） |
-| 固件型号下拉 | `MaterialAutoCompleteTextView` + `PopupWindow` | 系统选择对话框 |
+| 固件型号下拉 | `MaterialAutoCompleteTextView` + `PopupWindow` | 系统选择对话框（新增 MZ110 2025，复用 MZ MIX 25 固件） |
 | DIS 原厂 / 速度解锁 / 时间电压 V1/V2 | `confirmDis*Ota()` | 7 种方案（含 F2z 110 / F2z 110 Max）、同样两次确认 |
 | F2Z 救砖固件（仅 F2z 110） | `confirmF2zRescueOta()` | 同名入口，独立资产与提示 |
 | TFT 原厂固件 | `confirmTftOta()` | MzMIX 系列 v341、F2z 110 v342 |
@@ -110,19 +110,25 @@ Token 权限：
 3. **补充扫描系统已连接设备**：车机与九号出行 App 保持连接后会停止广播，iOS 额外用
    `retrieveConnectedPeripherals(withServices:)` 把它找回来（列表标注「系统已连接」）。
 4. **已知 SN 长度放宽为 14–15 位**：iOS 广播名偶尔比 Android 少一位，避免「过滤扫描」漏掉真车。
+5. **新增 MZ110 2025（2PDD）方案**：MZ110 2025 是 MzMIX 25 的锂电版本（同批发布，硬件高度一致）。
+   扫描到 `2PDD` 自动切换到独立方案「MZ110 2025」，固件复用 MZ MIX 25 v3.1.5 的原厂 / 解速包。
+   **已在 MZ110 实车验证**：原厂 / 解速固件均可成功刷入；
+   无 TFT / 救砖 / 时间电压资产。若拿到 MZ110 专用固件，替换 `FirmwareLibrary` 中
+   `mz110*` 常量并加入 Resources 即可。
 
 ## 验证
 
 | 项 | 结果 |
 |---|---|
-| `swift test` | **27/27 通过**（Java 向量 + 目录 + 帧 + ACK + 灯效协议 + MD5/SHA-1） |
+| `swift test` | **33/33 通过**（Java 向量 + 目录 + 帧 + ACK + 灯效协议 + 读回探测 + MZ110 方案 + MD5/SHA-1） |
 | iOS 编译 | Xcode 27.2 / iOS SDK 27.2 · **BUILD SUCCEEDED** |
 | 固件资源 | 22 个 .bin 已进 bundle（约 12 MB 的 IPA） |
-| IPA SHA-256 | 本地构建示例 `a92971444f9ac2d43466d1f5a81e60b75e8c3a9958a49c65eade70194f95ebee`（CI 产物 SHA 见 Release 附件） |
+| IPA SHA-256 | 本地构建示例 `b0a0ac9d48266b5b6dcbede14d6374e1f3e92d2b803575d3fc35eec27a590f4c`（CI 产物 SHA 见 Release 附件） |
 
 ## 实车验证
 
 已在 **MZ3 30（已刷解限速）** 上完成实车验证：扫描、GATT 连接、Encryption2 预通信、车辆识别与认证均正常。
+**MZ110 2025（2PDD）** 已实车验证：复用 MZ MIX 25 的原厂 / 解速固件均可成功刷入。
 
 ### 本次修复：连接车机后闪退（2026-12）
 

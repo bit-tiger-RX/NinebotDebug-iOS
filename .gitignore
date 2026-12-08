@@ -8,3 +8,4 @@ DerivedData/
 ios/NinebotDebug.xcodeproj/
 xcuserdata/
 dist/
+.idea/

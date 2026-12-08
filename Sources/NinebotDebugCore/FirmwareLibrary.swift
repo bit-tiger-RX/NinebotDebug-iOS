@@ -11,11 +11,12 @@ public enum FirmwareLibrary {
     public static let mz3_30 = "MZ3 30"
     public static let mmax2_110P = "Mmax2 110P"
     public static let mzMix25 = "MZ MIX 25"
+    public static let mz110_25 = "MZ110 2025"
     public static let f2z110 = "F2z 110"
     public static let f2z110Max = "F2z 110 Max"
     public static let fz330 = "FZ330"
 
-    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25, f2z110, f2z110Max, fz330]
+    public static let profiles = [mzMixV1, mzMixV2, mz3_30, mmax2_110P, mzMix25, mz110_25, f2z110, f2z110Max, fz330]
 
     // MARK: - Assets and hashes
 
@@ -50,6 +51,14 @@ public enum FirmwareLibrary {
     public static let mzMix25SpeedAsset = "MZMIX25_speed.bin"
     public static let mzMix25SpeedSha256 = "c0023c8fbddc0ad9cc258203511becc8228633adf437f8a322c0b1369bc519bc"
     public static let mzMix25EncryptedSize = 412_736
+
+    // MZ110 2025（2PDD，锂电版 MzMIX 25）：硬件与 MzMIX 25 高度一致，
+    // 复用其原厂 / 解速资产；已在 MZ110 实车验证，原厂 / 解速均可成功刷入。
+    public static let mz110StockAsset = mzMix25StockAsset
+    public static let mz110StockSha256 = mzMix25StockSha256
+    public static let mz110SpeedAsset = mzMix25SpeedAsset
+    public static let mz110SpeedSha256 = mzMix25SpeedSha256
+    public static let mz110EncryptedSize = mzMix25EncryptedSize
 
     public static let tftStockAsset = "TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin"
     public static let tftStockSha256 = "6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa"
@@ -99,6 +108,8 @@ public enum FirmwareLibrary {
 
     public static func isMzMix25Profile(_ firmware: String) -> Bool { firmware == mzMix25 }
 
+    public static func isMz110Profile(_ firmware: String) -> Bool { firmware == mz110_25 }
+
     public static func isF2z110Profile(_ firmware: String) -> Bool { firmware == f2z110 }
 
     public static func isF2z110MaxProfile(_ firmware: String) -> Bool { firmware == f2z110Max }
@@ -115,7 +126,7 @@ public enum FirmwareLibrary {
     }
 
     public static func isThirdPartySpeedProfile(_ firmware: String) -> Bool {
-        isMmax2Profile(firmware) || isMzMix25Profile(firmware)
+        isMmax2Profile(firmware) || isMzMix25Profile(firmware) || isMz110Profile(firmware)
     }
 
     public static func hasTftFirmware(_ firmware: String) -> Bool {
@@ -125,6 +136,7 @@ public enum FirmwareLibrary {
     public static func operationProfileLabel(_ firmware: String) -> String {
         if isMmax2Profile(firmware) { return "Mmax2 110P v6.4.1" }
         if isMzMix25Profile(firmware) { return "MZ MIX 25 v3.1.5" }
+        if isMz110Profile(firmware) { return "MZ110 2025 v3.1.5（复用 MZ MIX 25）" }
         if isMz3Profile(firmware) { return "MZ3 30" }
         if isF2z110MaxProfile(firmware) { return "F2z 110 Max v2401" }
         if isF2z110Profile(firmware) { return "F2z 110 v865" }
@@ -138,6 +150,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3OriginalAsset }
         if isMmax2Profile(firmware) { return mmax2StockAsset }
         if isMzMix25Profile(firmware) { return mzMix25StockAsset }
+        if isMz110Profile(firmware) { return mz110StockAsset }
         if isF2z110MaxProfile(firmware) { return f2z110MaxStockAsset }
         if isF2z110Profile(firmware) { return f2z110StockAsset }
         if isFz330Profile(firmware) { return fz330StockAsset }
@@ -149,6 +162,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3OriginalSha256 }
         if isMmax2Profile(firmware) { return mmax2StockSha256 }
         if isMzMix25Profile(firmware) { return mzMix25StockSha256 }
+        if isMz110Profile(firmware) { return mz110StockSha256 }
         if isF2z110MaxProfile(firmware) { return f2z110MaxStockSha256 }
         if isF2z110Profile(firmware) { return f2z110StockSha256 }
         if isFz330Profile(firmware) { return fz330StockSha256 }
@@ -160,6 +174,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3SpeedAsset }
         if isMmax2Profile(firmware) { return mmax2SpeedAsset }
         if isMzMix25Profile(firmware) { return mzMix25SpeedAsset }
+        if isMz110Profile(firmware) { return mz110SpeedAsset }
         if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedAsset }
         if isF2z110Profile(firmware) { return f2z110SpeedAsset }
         if isFz330Profile(firmware) { return fz330SpeedAsset }
@@ -171,6 +186,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3SpeedSha256 }
         if isMmax2Profile(firmware) { return mmax2SpeedSha256 }
         if isMzMix25Profile(firmware) { return mzMix25SpeedSha256 }
+        if isMz110Profile(firmware) { return mz110SpeedSha256 }
         if isF2z110MaxProfile(firmware) { return f2z110MaxSpeedSha256 }
         if isF2z110Profile(firmware) { return f2z110SpeedSha256 }
         if isFz330Profile(firmware) { return fz330SpeedSha256 }
@@ -182,6 +198,7 @@ public enum FirmwareLibrary {
         if isMz3Profile(firmware) { return mz3EncryptedSize }
         if isMmax2Profile(firmware) { return mmax2EncryptedSize }
         if isMzMix25Profile(firmware) { return mzMix25EncryptedSize }
+        if isMz110Profile(firmware) { return mz110EncryptedSize }
         if isF2z110MaxProfile(firmware) { return f2z110MaxEncryptedSize }
         if isF2z110Profile(firmware) { return f2z110EncryptedSize }
         if isFz330Profile(firmware) { return fz330EncryptedSize }
@@ -245,6 +262,7 @@ public enum FirmwareLibrary {
         case "0WDA": return mzMixV2
         case "4LDA", "4LDB": return mz3_30
         case "2PDE": return mzMix25
+        case "2PDD": return mz110_25
         case "1RDA", "1RDF": return mmax2_110P
         case "0KDK": return f2z110
         case "36DC": return fz330

@@ -14,6 +14,7 @@ struct VehicleHandshakeView: View {
     @State private var showProfilePicker = false
     @State private var showLightingSheet = false
     @State private var lightingZone = LightingProtocol.parking
+    @State private var showProbeConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -24,6 +25,7 @@ struct VehicleHandshakeView: View {
                     if let ota = model.ota { progressCard(ota) }
                     firmwareCard
                     writeCard
+                    probeCard
                     customCard
                     if model.supportsLighting { lightingCard }
                     lightCard
@@ -82,6 +84,12 @@ struct VehicleHandshakeView: View {
                     },
                     secondaryButton: .cancel(Text("取消"))
                 )
+            }
+            .alert("确认读回探测", isPresented: $showProbeConfirm) {
+                Button("开始探测", role: .destructive) { model.probeFirmwareReadback() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("将向 DIS 板发送 66 条寄存器读请求（阳性对照 0x33/0xB1 + index 0x00–0x3F 扫描），每步最多等待 2 秒。\n\n只读不写，不发送任何 IAP 命令；全部原始响应会写入报告，用于判定寄存器空间是否存在 Flash 窗口。探测期间保持车辆上电。")
             }
             .alert("提示", isPresented: Binding(
                 get: { model.alertMessage != nil },
@@ -223,7 +231,7 @@ struct VehicleHandshakeView: View {
     // MARK: - Firmware
 
     private var firmwareCard: some View {
-        Card(title: "固件型号", subtitle: "扫描到 0WDA / 4LDA / 2PDE / 1RDA 会自动切换") {
+        Card(title: "固件型号", subtitle: "扫描到 0WDA / 4LDA / 2PDE / 2PDD / 1RDA 会自动切换") {
             Button {
                 guard model.ota?.running != true else { return }
                 showProfilePicker = true
@@ -319,6 +327,29 @@ struct VehicleHandshakeView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.ota?.running == true)
+    }
+
+    // MARK: - Experimental readback probe
+
+    private var probeCard: some View {
+        Card(title: "固件提取（实验）", subtitle: "读回探测：只发读形态帧，不写入固件") {
+            Button {
+                guard model.ota?.running != true else { return }
+                guard model.isAuthenticated else {
+                    model.alertMessage = "车辆尚未完成 Encryption2 认证，请先在上方连接并配对"
+                    return
+                }
+                showProbeConfirm = true
+            } label: {
+                OperationRow(icon: "arrow.down.doc", title: "DIS · 固件读回探测",
+                             detail: "验证 BLE 能否读回仪表固件 · 结果记录到报告")
+            }
+            .buttonStyle(.plain)
+            .disabled(model.ota?.running == true)
+            Text("实验功能·迭代2：阳性对照寄存器 0x33/0xB1 + 0x00–0x3F 扫描，共 66 步寄存器读；全程不发送 IAP BEGIN/WRITE/CRC/RESET。实车已证实读应答为 cmd 0x04 + index 回显。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
     }
 
     // MARK: - Custom firmware
@@ -453,7 +484,7 @@ struct VehicleHandshakeView: View {
     }
 
     private func progressCard(_ ota: VehicleHandshakeModel.OTAState) -> some View {
-        Card(title: ota.outcome ?? "写入中", subtitle: ota.title) {
+        Card(title: ota.outcome ?? ota.runningTitle, subtitle: ota.title) {
             if ota.running {
                 ProgressView(value: Double(max(0, min(100, ota.percent))), total: 100)
                     .tint(Theme.accent)

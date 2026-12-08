@@ -29,6 +29,14 @@ public final class VehicleBleClient: NSObject {
         func onProgress(percent: Int, packetIndex: Int, packetCount: Int)
     }
 
+    /// Experimental DIS firmware-readback probe (spike; not part of the
+    /// Android original). Stage messages carry the raw frame hex so the
+    /// report can be shared for analysis.
+    public protocol ReadbackProbeListener: AnyObject {
+        func onProbeStage(_ message: String)
+        func onProbeProgress(stepIndex: Int, stepCount: Int)
+    }
+
     public struct Identity {
         public let savedKey: Bool
         public let authParameter: [UInt8]
@@ -753,6 +761,71 @@ public final class VehicleBleClient: NSObject {
         listener.onStage("TFT OTA 完成；若蓝牙断开，等待仪表重启")
     }
 
+    // MARK: - Experimental firmware readback probe (spike)
+
+    /// Iteration 2 of the experimental probe: register reads only (positive
+    /// controls 0x33/0xB1 + 0x00–0x3F sweep). Never sends IAP BEGIN/WRITE/
+    /// CRC/RESET (BEGIN may erase the flash app region); 0x0B proven ignored
+    /// in app mode. A step timeout is an expected outcome and does not drop
+    /// the connection.
+    public func probeDisFirmwareReadback(
+        listener probeListener: ReadbackProbeListener,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        guard isAuthenticated else {
+            completion(.failure(Failure.message("车辆尚未完成 Encryption2 认证")))
+            return
+        }
+        guard !isOtaInProgress else {
+            completion(.failure(Failure.message("已有 OTA 或诊断操作正在执行")))
+            return
+        }
+        stateQueue.async { self.otaInProgress = true }
+        workQueue.async {
+            let steps = NinebotFrames.disReadbackProbeSteps()
+            probeListener.onProbeStage("DIS 固件读回探测（实验·迭代2）：共 \(steps.count) 步寄存器读（含阳性对照 0x33/0xB1），只发读形态帧，不发送 IAP BEGIN/WRITE/CRC/RESET")
+            var responded = 0
+            var withData = [String]()
+            for (index, step) in steps.enumerated() {
+                guard self.isAuthenticated else {
+                    probeListener.onProbeStage("连接已断开，探测中止（完成 \(index)/\(steps.count) 步）")
+                    break
+                }
+                probeListener.onProbeStage("步骤 \(index + 1)/\(steps.count) \(step.name) 发送 \(Self.hexDump(step.plain))")
+                do {
+                    let response = try self.perform(StateRequest(
+                        plain: step.plain,
+                        initial: false,
+                        predicate: { NinebotFrames.isReadbackProbeResponse($0, index: step.index) },
+                        timeout: NinebotFrames.probeTimeout,
+                        interim: { frame in
+                            probeListener.onProbeStage("步骤 \(index + 1) 收到非匹配帧 \(Self.hexDump(frame))")
+                        },
+                        timeoutDisconnects: false
+                    ))
+                    responded += 1
+                    let payload = NinebotFrames.iapPayload(response)
+                    if !payload.isEmpty {
+                        withData.append(String(format: "0x%02X(%dB)", step.index, payload.count))
+                    }
+                    probeListener.onProbeStage("步骤 \(index + 1) 响应 cmd=\(response[5]) payload=\(payload.count)B 原始帧 \(Self.hexDump(response))")
+                } catch {
+                    probeListener.onProbeStage("步骤 \(index + 1) 无有效响应：\(error.localizedDescription)")
+                }
+                probeListener.onProbeProgress(stepIndex: index + 1, stepCount: steps.count)
+                Thread.sleep(forTimeInterval: 0.15)
+            }
+            let dataSummary = withData.isEmpty ? "无" : withData.joined(separator: " ")
+            probeListener.onProbeStage("探测结束：\(responded)/\(steps.count) 步有响应；有载荷寄存器：\(dataSummary)；原始帧已写入报告，可分享用于分析")
+            self.stateQueue.async { self.otaInProgress = false }
+            completion(.success(()))
+        }
+    }
+
+    private static func hexDump(_ bytes: [UInt8]) -> String {
+        bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
     // MARK: - Request machinery
 
     private struct StateRequest {
@@ -761,6 +834,9 @@ public final class VehicleBleClient: NSObject {
         let predicate: ([UInt8]) -> Bool
         let timeout: TimeInterval
         var interim: (([UInt8]) -> Void)?
+        /// OTA/handshake timeouts are fatal (disconnect); the experimental
+        /// readback probe treats a timeout as a normal "no response" result.
+        var timeoutDisconnects = true
     }
 
     private final class PendingBox {
@@ -780,6 +856,7 @@ public final class VehicleBleClient: NSObject {
         predicate: @escaping ([UInt8]) -> Bool,
         timeout: TimeInterval,
         interim: (([UInt8]) -> Void)? = nil,
+        timeoutDisconnects: Bool = true,
         completion: @escaping (Result<[UInt8], Error>) -> Void
     ) {
         stateQueue.async {
@@ -809,6 +886,7 @@ public final class VehicleBleClient: NSObject {
                 guard let pending = self.pending, pending.id == id else { return }
                 self.pending = nil
                 pending.box.completion(.failure(Failure.timeout))
+                guard timeoutDisconnects else { return }
                 self.authenticated = false
                 self.dispatchFailure("车辆响应超时，已断开连接")
             }
@@ -823,7 +901,8 @@ public final class VehicleBleClient: NSObject {
             initial: request.initial,
             predicate: request.predicate,
             timeout: request.timeout,
-            interim: request.interim
+            interim: request.interim,
+            timeoutDisconnects: request.timeoutDisconnects
         ) { result in
             box.set(result)
             semaphore.signal()
